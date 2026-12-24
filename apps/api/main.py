@@ -1,10 +1,13 @@
-from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
+import threading
 import uvicorn
 import os
 import datetime
+import uuid
 
 # Explicitly load the .env file from the apps/api directory
 dotenv_path = os.path.join(os.path.dirname(__file__), '.env')
@@ -13,8 +16,15 @@ load_dotenv(dotenv_path)
 # Import the refactored schemas and workflow
 from packages.schemas.state import LearnerState
 from ai.orchestrator import orchestrator_app
+from apps.api.data_service import fetch_learner_state, get_aggregated_data, get_random_subject_id
 
-app = FastAPI(title="Adaptive Learning Orchestration API")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("Initiating background download of aggregated student dataset...")
+    threading.Thread(target=get_aggregated_data, daemon=True).start()
+    yield
+
+app = FastAPI(title="Adaptive Learning Orchestration API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -41,14 +51,6 @@ def health_check():
 @app.get("/api/v1/logs")
 def get_logs():
     return session_logs
-
-from apps.api.data_service import fetch_learner_state, get_aggregated_data, get_random_subject_id
-import threading
-
-@app.on_event("startup")
-def preload_dataset():
-    print("Initiating background download of aggregated student dataset...")
-    threading.Thread(target=get_aggregated_data, daemon=True).start()
 
 @app.get("/api/v1/learner/random")
 def get_random_learner():
@@ -108,10 +110,6 @@ def add_log(tag: str, type_: str, text: str, session_id: str = "SYS-IDLE"):
         "text": text,
         "session_id": session_id
     })
-
-import uuid
-
-from fastapi import FastAPI, HTTPException, Header
 
 @app.post("/api/v1/decisions")
 def orchestrate_decision(learner_state: LearnerState, x_llm_model: str = Header(default="mistral/open-mistral-nemo")):
