@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
-import { Loader2, Database, Brain, Target, Network } from 'lucide-react';
+import { Loader2, Database, Network } from 'lucide-react';
+import { apiUrl } from '../../lib/api';
 
 export default function Analytics() {
   const [data, setData] = useState<any>(null);
@@ -9,7 +10,7 @@ export default function Analytics() {
   useEffect(() => {
     const fetchAnalytics = async () => {
       try {
-        const response = await fetch('http://localhost:8000/api/v1/analytics');
+        const response = await fetch(apiUrl('/api/v1/analytics'));
         if (response.ok) {
           const json = await response.json();
           setData(json);
@@ -24,7 +25,7 @@ export default function Analytics() {
   }, []);
 
   if (loading || !data) {
-    return <div className="flex flex-col items-center justify-center h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-slate-400 mb-4" /><span className="font-mono text-sm text-slate-500">Querying EDNet dataset...</span></div>;
+    return <div className="flex flex-col items-center justify-center h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-slate-400 mb-4" /><span className="font-mono text-sm text-slate-500">Loading analytics...</span></div>;
   }
 
   const { subjectMastery, radarData, questionProficiency } = data;
@@ -65,7 +66,7 @@ export default function Analytics() {
         <div className="flex items-center gap-2 mb-4 border-b border-slate-200 dark:border-slate-800 pb-3 mt-8">
           <Network className="w-5 h-5 text-teal-500" />
           <h2 className="text-xl font-bold font-mono text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-             Subject Proficiency Radar
+             Student Distribution Radar
           </h2>
         </div>
 
@@ -85,7 +86,7 @@ export default function Analytics() {
           {/* Raw Metrics List */}
           <div className="flex flex-col gap-3 font-mono">
             <div className="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-sm text-green-400 text-xs mb-2">
-               &gt; Streaming live EDNet student aggregations from HuggingFace dataset.
+               &gt; Aggregated EDNet student stats from Supabase.
             </div>
             
             {questionProficiency.map((item: any, idx: number) => (
@@ -94,7 +95,7 @@ export default function Analytics() {
                   <div className={`w-2 h-2 rounded-sm ${item.color}`}></div>
                   <div>
                     <div className="font-bold text-slate-800 dark:text-slate-200 text-sm">{item.type}</div>
-                    <div className="text-xs text-slate-500 mt-1 uppercase">Metric tracked</div>
+                    <div className="text-xs text-slate-500 mt-1 uppercase">Dataset summary</div>
                   </div>
                 </div>
                 <div className={`text-xl font-bold ${parseFloat(item.score) < 85 ? 'text-amber-500' : 'text-emerald-500'}`}>

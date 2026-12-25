@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Brain, LayoutDashboard, Settings, Activity, FileCode2, Fingerprint, Menu, X } from 'lucide-react';
 import { Link, useLocation, Outlet } from 'react-router-dom';
 import ThemeToggle from './ThemeToggle';
@@ -6,11 +6,11 @@ import ThemeToggle from './ThemeToggle';
 export default function Layout() {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [sessionId, setSessionId] = useState(localStorage.getItem('active_session_id') || 'SYS-IDLE');
+  const [sessionId, setSessionId] = useState(sessionStorage.getItem('active_session_id') || 'SYS-IDLE');
 
   useEffect(() => {
     const updateSessionId = () => {
-      const active = localStorage.getItem('active_session_id');
+      const active = sessionStorage.getItem('active_session_id');
       if (active) setSessionId(active);
     };
     

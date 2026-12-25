@@ -4,8 +4,4 @@ pydantic
 litellm
 python-dotenv
 langgraph
-datasets
-pandas
-pyarrow
 supabase
-duckdb

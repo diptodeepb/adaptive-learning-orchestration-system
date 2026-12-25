@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { BookOpen, Target, Brain, Loader2, Database, Code, ShieldAlert, Cpu } from 'lucide-react';
+import { apiUrl } from '../../lib/api';
 
 export default function Dashboard() {
   const [subjectId, setSubjectId] = useState(() => localStorage.getItem('dash_subject_id') || 'u63386');
   const [learnerState, setLearnerState] = useState<any>(() => {
-    const saved = localStorage.getItem('dash_learner_state');
+    const saved = sessionStorage.getItem('dash_learner_state');
     return saved ? JSON.parse(saved) : null;
   });
   const [decisionData, setDecisionData] = useState<any>(() => {
-    const saved = localStorage.getItem('dash_decision_data');
+    const saved = sessionStorage.getItem('dash_decision_data');
     return saved ? JSON.parse(saved) : null;
   });
   const [loading, setLoading] = useState(false);
@@ -19,13 +20,13 @@ export default function Dashboard() {
   }, [subjectId]);
 
   React.useEffect(() => {
-    if (learnerState) localStorage.setItem('dash_learner_state', JSON.stringify(learnerState));
-    else localStorage.removeItem('dash_learner_state');
+    if (learnerState) sessionStorage.setItem('dash_learner_state', JSON.stringify(learnerState));
+    else sessionStorage.removeItem('dash_learner_state');
   }, [learnerState]);
 
   React.useEffect(() => {
-    if (decisionData) localStorage.setItem('dash_decision_data', JSON.stringify(decisionData));
-    else localStorage.removeItem('dash_decision_data');
+    if (decisionData) sessionStorage.setItem('dash_decision_data', JSON.stringify(decisionData));
+    else sessionStorage.removeItem('dash_decision_data');
   }, [decisionData]);
 
   const runSimulation = async (overrideId?: string) => {
@@ -40,19 +41,29 @@ export default function Dashboard() {
     const selectedModel = settings?.model || 'mistral/open-mistral-nemo';
 
     try {
-      // 1. Fetch real student state from EDNet database
-      const stateRes = await fetch(`http://localhost:8000/api/v1/learner/${targetId}/state`);
-      if (!stateRes.ok) throw new Error('Failed to fetch student state from Database');
+      // 1. Fetch real student state from Supabase
+      const stateRes = await fetch(apiUrl(`/api/v1/learner/${targetId}/state`));
+      if (!stateRes.ok) throw new Error('Failed to fetch student state.');
       const state = await stateRes.json();
       setLearnerState(state);
 
-      // 2. Fetch Orchestrator Decision
-      const decisionRes = await fetch('http://localhost:8000/api/v1/decisions', {
+      // 2. Fetch Orchestrator Decision (scoped to this tab's session token + display ID)
+      const existingSessionId = sessionStorage.getItem('active_session_id');
+      const existingSessionToken = sessionStorage.getItem('active_session_token');
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-LLM-Model': selectedModel,
+      };
+      if (existingSessionToken) {
+        headers['X-Session-Token'] = existingSessionToken;
+      }
+      if (existingSessionId && existingSessionId.startsWith('ALO-SES-')) {
+        headers['X-Session-Id'] = existingSessionId;
+      }
+
+      const decisionRes = await fetch(apiUrl('/api/v1/decisions'), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-LLM-Model': selectedModel
-        },
+        headers,
         body: JSON.stringify(state)
       });
       if (!decisionRes.ok) throw new Error('Orchestrator pipeline failed');
@@ -60,7 +71,12 @@ export default function Dashboard() {
       setDecisionData(data);
 
       if (data.session_id) {
-        localStorage.setItem('active_session_id', data.session_id);
+        sessionStorage.setItem('active_session_id', data.session_id);
+      }
+      if (data.session_token) {
+        sessionStorage.setItem('active_session_token', data.session_token);
+      }
+      if (data.session_id || data.session_token) {
         window.dispatchEvent(new Event('sessionUpdate'));
       }
     } catch (err: any) {
@@ -75,7 +91,7 @@ export default function Dashboard() {
     setLoading(true);
 
     try {
-      const res = await fetch('http://localhost:8000/api/v1/learner/random');
+      const res = await fetch(apiUrl('/api/v1/learner/random'));
       if (res.ok) {
         const data = await res.json();
         setSubjectId(data.subject_id);
@@ -100,7 +116,7 @@ export default function Dashboard() {
             Orchestration Diagnostics
           </h1>
           <p className="text-slate-500 dark:text-slate-400 mt-2 font-mono text-sm">
-            Real-time evaluation of the pedagogical multi-agent pipeline using EDNet student telemetry.
+            Evaluate the multi-agent pipeline on EDNet student records.
           </p>
         </div>
 
@@ -180,7 +196,7 @@ export default function Dashboard() {
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 py-12">
               <Database className="w-12 h-12 mb-3 opacity-20" />
-              <p className="text-sm font-mono">Waiting for subject data...</p>
+              <p className="text-sm font-mono">No student loaded yet.</p>
             </div>
           )}
         </div>
@@ -216,7 +232,7 @@ export default function Dashboard() {
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 py-12">
               <Code className="w-12 h-12 mb-3 opacity-20" />
-              <p className="text-sm font-mono">Pipeline idle. Run the orchestrator to see agent outputs.</p>
+              <p className="text-sm font-mono">No run yet. Click Run Orchestrator to see agent outputs.</p>
             </div>
           )}
         </div>
