@@ -1,11 +1,51 @@
 import { useState, useEffect } from 'react';
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
+import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip } from 'recharts';
 import { Loader2, Database, Network } from 'lucide-react';
 import { apiUrl } from '../../lib/api';
+
+function useIsDarkMode() {
+  const [isDark, setIsDark] = useState(() =>
+    document.documentElement.classList.contains('dark')
+  );
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      setIsDark(document.documentElement.classList.contains('dark'));
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return isDark;
+}
+
+function useIsCompactScreen() {
+  const [isCompact, setIsCompact] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 479px)').matches : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 479px)');
+    const onChange = (e: MediaQueryListEvent) => setIsCompact(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isCompact;
+}
+
+function mapMetricDotColor(_rawColor: string | undefined, idx: number): string {
+  return idx % 2 === 0 ? 'bg-ink' : 'bg-ink-muted';
+}
 
 export default function Analytics() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const isDark = useIsDarkMode();
+  const isCompact = useIsCompactScreen();
 
   useEffect(() => {
     const fetchAnalytics = async () => {
@@ -16,7 +56,7 @@ export default function Analytics() {
           setData(json);
         }
       } catch (e) {
-        console.error("Failed to fetch analytics", e);
+        console.error('Failed to fetch analytics', e);
       } finally {
         setLoading(false);
       }
@@ -25,34 +65,73 @@ export default function Analytics() {
   }, []);
 
   if (loading || !data) {
-    return <div className="flex flex-col items-center justify-center h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-slate-400 mb-4" /><span className="font-mono text-sm text-slate-500">Loading analytics...</span></div>;
+    return (
+      <div className="flex flex-col items-center justify-center h-[50vh]">
+        <Loader2 className="w-7 h-7 animate-spin text-ink-muted mb-3" />
+        <span className="font-mono text-sm text-ink-secondary">Loading analytics...</span>
+      </div>
+    );
   }
 
   const { subjectMastery, radarData, questionProficiency } = data;
 
+  const chartColors = isDark
+    ? {
+        grid: '#565046',
+        angleTick: '#E8DFCF',
+        radiusTick: '#9A907E',
+        stroke: '#EAE0CE',
+        fill: '#EAE0CE',
+        fillOpacity: 0.16,
+        tooltipBg: '#0E0E0D',
+        tooltipBorder: '#E8DFCF',
+        tooltipText: '#F2ECE0',
+      }
+    : {
+        grid: '#787268',
+        angleTick: '#0E0D0B',
+        radiusTick: '#58534B',
+        stroke: '#0E0D0B',
+        fill: '#0E0D0B',
+        fillOpacity: 0.12,
+        tooltipBg: '#FBF8F1',
+        tooltipBorder: '#1C1917',
+        tooltipText: '#141311',
+      };
+
   return (
-    <div className="space-y-8 pb-10">
-      
+    <div className="space-y-8 pb-6 min-w-0">
+
       {/* Global Distribution Analysis */}
       <section>
-        <div className="flex items-center gap-2 mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <Database className="w-5 h-5 text-indigo-500" />
-          <h2 className="text-xl font-bold font-mono text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-             EDNet Dataset Overview
+        <div className="flex items-center gap-2.5 mb-5 border-b border-line-strong/70 pb-3">
+          <Database className="w-5 h-5 text-accent shrink-0" />
+          <h2 className="text-base sm:text-lg lg:text-xl font-semibold font-mono text-ink uppercase tracking-wider break-words">
+            EDNet Dataset Overview
           </h2>
         </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {subjectMastery.map((item: any, idx: number) => (
-            <div key={idx} className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm font-mono flex flex-col justify-between">
+            <div
+              key={idx}
+              className="bg-surface p-4 sm:p-5 rounded-xl card-3d-interactive font-mono flex flex-col justify-between min-w-0"
+            >
               <div className="mb-4">
-                <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">{item.subject}</div>
-                <div className="text-xl font-bold text-slate-800 dark:text-slate-200">{item.level}</div>
+                <div className="text-[11px] uppercase tracking-wider text-ink-muted mb-1.5 font-medium break-words">
+                  {item.subject}
+                </div>
+                <div className="text-xl font-semibold text-ink tabular-nums break-words">
+                  {item.level}
+                </div>
               </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-sm h-1.5 mb-2">
-                <div className="bg-indigo-500 h-1.5 rounded-sm" style={{ width: item.accuracy }}></div>
+              <div className="w-full bg-subtle border border-line-strong/70 rounded-sm h-2 mb-2.5 overflow-hidden">
+                <div
+                  className="bg-accent h-full rounded-sm transition-all duration-500"
+                  style={{ width: item.accuracy }}
+                />
               </div>
-              <div className="flex justify-between text-[10px] text-slate-500 uppercase tracking-wide">
+              <div className="flex flex-wrap justify-between gap-2 text-[11px] text-ink-secondary uppercase tracking-wide tabular-nums font-medium">
                 <span>Acc: {item.accuracy}</span>
                 <span>Vol: {item.quizzes || item.chapters}</span>
               </div>
@@ -63,42 +142,95 @@ export default function Analytics() {
 
       {/* Spider Graph & Telemetry Metrics */}
       <section>
-        <div className="flex items-center gap-2 mb-4 border-b border-slate-200 dark:border-slate-800 pb-3 mt-8">
-          <Network className="w-5 h-5 text-teal-500" />
-          <h2 className="text-xl font-bold font-mono text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-             Student Distribution Radar
+        <div className="flex items-center gap-2.5 mb-5 border-b border-line-strong/70 pb-3 mt-4">
+          <Network className="w-5 h-5 text-tealstone shrink-0" />
+          <h2 className="text-base sm:text-lg lg:text-xl font-semibold font-mono text-ink uppercase tracking-wider break-words">
+            Student Distribution Radar
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Radar Chart */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 flex flex-col items-center justify-center min-h-[400px]">
-            <ResponsiveContainer width="100%" height={350}>
-              <RadarChart cx="50%" cy="50%" outerRadius="70%" data={radarData}>
-                <PolarGrid stroke="#334155" strokeDasharray="3 3" />
-                <PolarAngleAxis dataKey="subject" tick={{ fill: '#94a3b8', fontSize: 10, fontFamily: 'monospace' }} />
-                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={{ fill: '#475569', fontSize: 10 }} />
-                <Radar name="EDNet Global" dataKey="A" stroke="#6366f1" fill="#6366f1" fillOpacity={0.15} dot={{ r: 4, fill: '#6366f1' }} />
-              </RadarChart>
-            </ResponsiveContainer>
+          <div className="bg-surface rounded-xl card-3d p-2 sm:p-6 flex flex-col items-center justify-center min-h-[290px] sm:min-h-[390px] min-w-0">
+            <div className="w-full h-[270px] sm:h-[340px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart
+                  cx="50%"
+                  cy="50%"
+                  outerRadius={isCompact ? '52%' : '68%'}
+                  data={radarData}
+                >
+                  <PolarGrid stroke={chartColors.grid} strokeDasharray="3 3" />
+                  <PolarAngleAxis
+                    dataKey="subject"
+                    tick={{
+                      fill: chartColors.angleTick,
+                      fontSize: isCompact ? 9 : 10.5,
+                      fontFamily: 'IBM Plex Mono, monospace',
+                    }}
+                  />
+                  <PolarRadiusAxis
+                    angle={90}
+                    domain={[0, 100]}
+                    tick={{
+                      fill: chartColors.radiusTick,
+                      fontSize: isCompact ? 8.5 : 10,
+                      fontFamily: 'IBM Plex Mono, monospace',
+                    }}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: chartColors.tooltipBg,
+                      borderColor: chartColors.tooltipBorder,
+                      borderRadius: '8px',
+                      fontFamily: 'IBM Plex Mono, monospace',
+                      fontSize: '12px',
+                      color: chartColors.tooltipText,
+                      boxShadow: isDark ? '3px 3px 0 0 #5C5C5C' : '3px 3px 0 0 #1C1917',
+                    }}
+                  />
+                  <Radar
+                    name="EDNet Global"
+                    dataKey="A"
+                    stroke={chartColors.stroke}
+                    strokeWidth={2}
+                    fill={chartColors.fill}
+                    fillOpacity={chartColors.fillOpacity}
+                    dot={{ r: isCompact ? 3 : 3.5, fill: chartColors.stroke }}
+                  />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
 
           {/* Raw Metrics List */}
-          <div className="flex flex-col gap-3 font-mono">
-            <div className="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-sm text-green-400 text-xs mb-2">
-               &gt; Aggregated EDNet student stats from Supabase.
+          <div className="flex flex-col gap-3 font-mono min-w-0">
+            <div className="bg-code rounded-xl p-4 card-3d-sm text-code-ink text-xs leading-relaxed">
+              &gt; Aggregated EDNet student stats from Supabase.
             </div>
-            
+
             {questionProficiency.map((item: any, idx: number) => (
-              <div key={idx} className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className={`w-2 h-2 rounded-sm ${item.color}`}></div>
-                  <div>
-                    <div className="font-bold text-slate-800 dark:text-slate-200 text-sm">{item.type}</div>
-                    <div className="text-xs text-slate-500 mt-1 uppercase">Dataset summary</div>
+              <div
+                key={idx}
+                className="bg-surface p-4 rounded-xl card-3d-interactive flex flex-wrap min-[380px]:flex-nowrap items-center justify-between gap-3 sm:gap-4 min-w-0"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-2.5 h-2.5 rounded-sm shrink-0 ${mapMetricDotColor(item.color, idx)}`} />
+                  <div className="min-w-0">
+                    <div className="font-semibold text-ink text-sm break-words">
+                      {item.type}
+                    </div>
+                    <div className="text-[11px] text-ink-muted mt-0.5 uppercase tracking-wider">
+                      Dataset summary
+                    </div>
                   </div>
                 </div>
-                <div className={`text-xl font-bold ${parseFloat(item.score) < 85 ? 'text-amber-500' : 'text-emerald-500'}`}>
+                <div
+                  className={`text-xl font-semibold tabular-nums shrink-0 ${
+                    parseFloat(item.score) < 85 ? 'text-brass' : 'text-sage'
+                  }`}
+                >
                   {item.correct}
                 </div>
               </div>

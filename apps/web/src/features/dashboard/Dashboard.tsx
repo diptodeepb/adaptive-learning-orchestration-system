@@ -2,21 +2,95 @@ import React, { useState } from 'react';
 import { BookOpen, Target, Brain, Loader2, Database, Code, ShieldAlert, Cpu } from 'lucide-react';
 import { apiUrl } from '../../lib/api';
 
+function getFallbackStudentId(): string {
+  try {
+    const raw = localStorage.getItem('alo_settings');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.defaultStudentId) return String(parsed.defaultStudentId);
+    }
+  } catch {
+    // ignore malformed storage
+  }
+  return 'u63386';
+}
+
 export default function Dashboard() {
-  const [subjectId, setSubjectId] = useState(() => localStorage.getItem('dash_subject_id') || 'u63386');
+  const [subjectId, setSubjectId] = useState<string>(
+    () => sessionStorage.getItem('dash_subject_id') || ''
+  );
+  const [initializingStudent, setInitializingStudent] = useState<boolean>(
+    () => !sessionStorage.getItem('dash_subject_id')
+  );
   const [learnerState, setLearnerState] = useState<any>(() => {
-    const saved = sessionStorage.getItem('dash_learner_state');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = sessionStorage.getItem('dash_learner_state');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
   const [decisionData, setDecisionData] = useState<any>(() => {
-    const saved = sessionStorage.getItem('dash_decision_data');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = sessionStorage.getItem('dash_decision_data');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // Pick a random student from the database once per new tab / fresh session
   React.useEffect(() => {
-    localStorage.setItem('dash_subject_id', subjectId);
+    if (sessionStorage.getItem('dash_subject_id')) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort('timeout'), 6000);
+
+    const initRandomStudent = async () => {
+      try {
+        const res = await fetch(apiUrl('/api/v1/learner/random'), {
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.subject_id) {
+            const picked = String(data.subject_id);
+            sessionStorage.setItem('dash_subject_id', picked);
+            setSubjectId(picked);
+            setInitializingStudent(false);
+            return;
+          }
+        }
+      } catch (e: any) {
+        if (controller.signal.aborted && controller.signal.reason !== 'timeout') {
+          return;
+        }
+        console.error('Failed to fetch initial random student', e);
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+
+      const fallback = getFallbackStudentId();
+      sessionStorage.setItem('dash_subject_id', fallback);
+      setSubjectId(fallback);
+      setInitializingStudent(false);
+    };
+
+    initRandomStudent();
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort('cleanup');
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (subjectId) {
+      sessionStorage.setItem('dash_subject_id', subjectId);
+    }
   }, [subjectId]);
 
   React.useEffect(() => {
@@ -30,15 +104,22 @@ export default function Dashboard() {
   }, [decisionData]);
 
   const runSimulation = async (overrideId?: string) => {
+    const targetId = (overrideId || subjectId).trim();
+    if (!targetId) return;
+
     setLoading(true);
     setError('');
     setDecisionData(null);
     setLearnerState(null);
 
-    const targetId = overrideId || subjectId;
-    const settingsStr = localStorage.getItem('alo_settings');
-    const settings = settingsStr ? JSON.parse(settingsStr) : null;
-    const selectedModel = settings?.model || 'mistral/open-mistral-nemo';
+    let selectedModel = 'mistral/open-mistral-nemo';
+    try {
+      const settingsStr = localStorage.getItem('alo_settings');
+      const settings = settingsStr ? JSON.parse(settingsStr) : null;
+      if (settings?.model) selectedModel = settings.model;
+    } catch {
+      // ignore malformed storage
+    }
 
     try {
       // 1. Fetch real student state from Supabase
@@ -87,15 +168,17 @@ export default function Dashboard() {
   };
 
   const handleRandomize = async () => {
-    if (loading) return;
+    if (loading || initializingStudent) return;
     setLoading(true);
 
     try {
       const res = await fetch(apiUrl('/api/v1/learner/random'));
       if (res.ok) {
         const data = await res.json();
-        setSubjectId(data.subject_id);
-        await runSimulation(data.subject_id);
+        const picked = String(data.subject_id);
+        sessionStorage.setItem('dash_subject_id', picked);
+        setSubjectId(picked);
+        await runSimulation(picked);
       } else {
         setLoading(false);
       }
@@ -105,47 +188,67 @@ export default function Dashboard() {
     }
   };
 
+  const activeModelName = (() => {
+    try {
+      const raw = localStorage.getItem('alo_settings');
+      return raw ? JSON.parse(raw).model || 'mistral/open-mistral-nemo' : 'mistral/open-mistral-nemo';
+    } catch {
+      return 'mistral/open-mistral-nemo';
+    }
+  })();
+
+  const isBusy = loading || initializingStudent;
+
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-6 pb-6 min-w-0">
 
       {/* Research Header */}
-      <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 mb-8">
-        <div className="flex-1 min-w-0 pr-4">
-          <h1 className="text-3xl font-mono font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <Brain className="w-8 h-8 text-indigo-500" />
-            Orchestration Diagnostics
+      <div className="flex flex-col lg:flex-row justify-between lg:items-end gap-4 pb-5 border-b border-line-strong/70">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-mono font-semibold tracking-tight text-ink flex items-center gap-2.5 sm:gap-3">
+            <Brain className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-accent shrink-0" />
+            <span className="break-words">Orchestration Diagnostics</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-2 font-mono text-sm">
+          <p className="text-ink-secondary mt-2 font-mono text-xs sm:text-sm leading-relaxed">
             Evaluate the multi-agent pipeline on EDNet student records.
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white dark:bg-slate-900 p-3 sm:p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm w-full md:w-auto shrink-0">
-          <div className="flex items-center justify-center sm:justify-start gap-2 px-2 shrink-0">
-            <Database size={16} className="text-slate-400" />
-            <span className="text-xs font-bold text-slate-500 uppercase">Student ID</span>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-surface p-2.5 rounded-xl card-3d w-full lg:w-auto shrink-0">
+          <div className="flex items-center gap-2.5 flex-1 sm:flex-initial min-w-0">
+            <div className="flex items-center gap-1.5 pl-1 shrink-0">
+              <Database size={14} className="text-ink-muted" />
+              <span className="text-[11px] font-mono font-semibold text-ink-secondary uppercase tracking-wider">
+                Student ID
+              </span>
+            </div>
+            <input
+              type="text"
+              value={subjectId}
+              placeholder={initializingStudent ? 'Loading...' : 'e.g. u63386'}
+              disabled={initializingStudent}
+              onChange={(e) => setSubjectId(e.target.value)}
+              className="bg-subtle rounded-lg px-3 py-2 min-h-[40px] text-sm font-mono text-ink placeholder:text-ink-muted flex-1 sm:flex-initial sm:w-32 min-w-0 focus:outline-none input-3d disabled:opacity-70"
+            />
           </div>
-          <input
-            type="text"
-            value={subjectId}
-            onChange={(e) => setSubjectId(e.target.value)}
-            className="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-mono w-full sm:w-28 focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0"
-          />
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleRandomize}
-              disabled={loading}
-              className={`text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 transition ${loading ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+              disabled={isBusy}
+              className={`text-ink-secondary hover:text-ink p-2.5 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg bg-subtle btn-3d-sm shrink-0 ${
+                isBusy ? 'opacity-50 cursor-not-allowed' : 'hover:bg-hover'
+              }`}
               title="Load random EDNet subject"
+              aria-label="Load random EDNet subject"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 3h5v5" /><path d="M4 20L21 3" /><path d="M21 16v5h-5" /><path d="M15 15l6 6" /><path d="M4 4l5 5" /></svg>
             </button>
             <button
               onClick={() => runSimulation()}
-              disabled={loading}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white py-1.5 px-4 rounded-lg font-medium transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed text-sm whitespace-nowrap"
+              disabled={isBusy || !subjectId.trim()}
+              className="flex-1 sm:flex-initial bg-accent hover:bg-accent-hover text-accent-fg py-2 px-4 min-h-[40px] rounded-lg font-medium btn-3d-primary flex items-center justify-center gap-2 disabled:opacity-65 disabled:cursor-not-allowed text-sm whitespace-nowrap"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Brain className="w-4 h-4 shrink-0" />}
+              {isBusy ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Brain className="w-4 h-4 shrink-0" />}
               Run Orchestrator
             </button>
           </div>
@@ -153,85 +256,103 @@ export default function Dashboard() {
       </div>
 
       {error && (
-        <div className="bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 p-4 rounded-xl border border-red-200 dark:border-red-800/50 flex items-center gap-3">
-          <ShieldAlert className="w-5 h-5 flex-shrink-0" />
-          <span className="font-mono text-sm">{error}</span>
+        <div className="bg-oxide-soft text-oxide p-4 rounded-xl card-3d-sm flex items-start gap-3 min-w-0">
+          <ShieldAlert className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          <span className="font-mono text-sm break-words min-w-0">{error}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
         {/* Learner State Telemetry */}
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
-          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-4 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-            <Target className="w-4 h-4 text-blue-500" />
+        <div className="bg-surface p-4 sm:p-5 rounded-xl card-3d flex flex-col min-w-0">
+          <h2 className="text-xs font-mono font-semibold text-ink-secondary uppercase tracking-[0.12em] mb-4 flex items-center gap-2 border-b border-line pb-3">
+            <Target className="w-4 h-4 text-slate-ink shrink-0" />
             Subject State Profile
           </h2>
 
           {learnerState ? (
-            <div className="flex-1 flex flex-col gap-4 font-mono text-sm">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
-                  <div className="text-slate-500 dark:text-slate-400 text-xs uppercase mb-1">Mastery Score</div>
-                  <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">{learnerState.mastery.toFixed(2)}</div>
+            <div className="flex-1 flex flex-col gap-4 font-mono text-sm min-w-0">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
+                <div className="bg-subtle p-3.5 rounded-lg card-3d-sm">
+                  <div className="text-ink-muted text-[11px] uppercase tracking-wider mb-1 font-medium">Mastery Score</div>
+                  <div className="text-2xl font-semibold text-slate-ink tabular-nums">
+                    {learnerState.mastery.toFixed(2)}
+                  </div>
                 </div>
-                <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
-                  <div className="text-slate-500 dark:text-slate-400 text-xs uppercase mb-1">Uncertainty</div>
-                  <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">{learnerState.uncertainty.toFixed(2)}</div>
-                </div>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
-                <div className="text-slate-500 dark:text-slate-400 text-xs uppercase mb-1">Current Concept Node</div>
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-slate-400" />
-                  <span className="font-bold text-slate-700 dark:text-slate-300">{learnerState.concept_id}</span>
+                <div className="bg-subtle p-3.5 rounded-lg card-3d-sm">
+                  <div className="text-ink-muted text-[11px] uppercase tracking-wider mb-1 font-medium">Uncertainty</div>
+                  <div className="text-2xl font-semibold text-brass tabular-nums">
+                    {learnerState.uncertainty.toFixed(2)}
+                  </div>
                 </div>
               </div>
-              <div className="flex-1 bg-slate-900 rounded-lg p-4 overflow-x-auto border border-slate-700">
-                <pre className="text-green-400 text-xs">
+              <div className="bg-subtle p-3.5 rounded-lg card-3d-sm min-w-0">
+                <div className="text-ink-muted text-[11px] uppercase tracking-wider mb-1 font-medium">Current Concept Node</div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <BookOpen className="w-4 h-4 text-ink-muted shrink-0" />
+                  <span className="font-semibold text-ink break-all">{learnerState.concept_id}</span>
+                </div>
+              </div>
+              <div className="flex-1 bg-code rounded-lg p-3.5 sm:p-4 overflow-x-auto card-3d-sm max-w-full">
+                <pre className="text-code-ink text-xs leading-relaxed">
                   {JSON.stringify(learnerState, null, 2)}
                 </pre>
               </div>
             </div>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 py-12">
-              <Database className="w-12 h-12 mb-3 opacity-20" />
-              <p className="text-sm font-mono">No student loaded yet.</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-ink-muted py-12 sm:py-14">
+              <Database className="w-10 h-10 mb-3 opacity-40" strokeWidth={1.5} />
+              <p className="text-sm font-mono text-center">No student loaded yet.</p>
             </div>
           )}
         </div>
 
         {/* Orchestrator Output */}
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
-          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-4 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-            <Brain className="w-4 h-4 text-indigo-500" />
+        <div className="bg-surface p-4 sm:p-5 rounded-xl card-3d flex flex-col min-w-0">
+          <h2 className="text-xs font-mono font-semibold text-ink-secondary uppercase tracking-[0.12em] mb-4 flex items-center gap-2 border-b border-line pb-3">
+            <Brain className="w-4 h-4 text-accent shrink-0" />
             Orchestrator Output
           </h2>
 
           {decisionData ? (
-            <div className="space-y-4 font-mono text-sm">
-              <div className="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800/50 p-4 rounded-xl">
-                <div className="text-indigo-600 dark:text-indigo-400 text-xs uppercase font-bold mb-2">Final Orchestrator Decision</div>
-                <div className="text-xl font-bold text-slate-900 dark:text-slate-100">{decisionData.decision}</div>
+            <div className="space-y-4 font-mono text-sm min-w-0">
+              <div className="bg-accent-soft p-4 rounded-lg card-3d-sm">
+                <div className="text-ink-secondary dark:text-[#443E35] text-[11px] uppercase font-semibold tracking-wider mb-1.5">
+                  Final Orchestrator Decision
+                </div>
+                <div className="text-base sm:text-xl font-semibold text-ink dark:text-[#141311] break-words">
+                  {decisionData.decision}
+                </div>
               </div>
 
               <div className="space-y-3">
-                <div className="text-slate-500 dark:text-slate-400 text-xs uppercase font-bold">Agent Proposals</div>
+                <div className="text-ink-muted text-[11px] uppercase font-semibold tracking-wider">
+                  Agent Proposals
+                </div>
                 {decisionData.proposals.map((p: any, idx: number) => (
-                  <div key={idx} className="bg-slate-50 dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 uppercase">[{p.agent}]</span>
-                      <span className="text-xs bg-slate-200 dark:bg-slate-700 px-2 py-1 rounded text-slate-600 dark:text-slate-400">Conf: {p.confidence}</span>
+                  <div key={idx} className="bg-subtle p-3.5 rounded-lg card-3d-sm min-w-0">
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
+                      <span className="font-semibold text-ink uppercase text-xs tracking-wide">
+                        [{p.agent}]
+                      </span>
+                      <span className="text-[11px] bg-surface dark:bg-accent dark:text-accent-fg px-2 py-0.5 rounded text-ink-secondary font-medium tabular-nums badge-3d">
+                        Conf: {p.confidence}
+                      </span>
                     </div>
-                    <div className="text-slate-800 dark:text-slate-200 font-bold mb-1">Action: {p.action}</div>
-                    <div className="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">{p.reasoning}</div>
+                    <div className="text-ink font-semibold mb-1.5 text-sm break-words">
+                      Action: {p.action}
+                    </div>
+                    <div className="text-ink-secondary text-xs leading-relaxed break-words">
+                      {p.reasoning}
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 py-12">
-              <Code className="w-12 h-12 mb-3 opacity-20" />
+            <div className="flex-1 flex flex-col items-center justify-center text-ink-muted py-12 sm:py-14 text-center px-4">
+              <Code className="w-10 h-10 mb-3 opacity-40" strokeWidth={1.5} />
               <p className="text-sm font-mono">No run yet. Click Run Orchestrator to see agent outputs.</p>
             </div>
           )}
@@ -240,23 +361,35 @@ export default function Dashboard() {
 
       {/* System Execution Telemetry Panel */}
       {decisionData && (
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mt-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-4 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-            <Cpu className="w-4 h-4 text-emerald-500" />
+        <div className="bg-surface p-4 sm:p-5 rounded-xl card-3d animate-fade-in min-w-0">
+          <h2 className="text-xs font-mono font-semibold text-ink-secondary uppercase tracking-[0.12em] mb-4 flex items-center gap-2 border-b border-line pb-3">
+            <Cpu className="w-4 h-4 text-sage shrink-0" />
             Execution Details
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-sm">
-            <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-              <div className="text-slate-500 dark:text-slate-400 text-xs uppercase mb-1">LLM Inference Engine</div>
-              <div className="font-bold text-slate-800 dark:text-slate-200 break-words">{localStorage.getItem('alo_settings') ? JSON.parse(localStorage.getItem('alo_settings') as string).model || 'mistral/open-mistral-nemo' : 'mistral/open-mistral-nemo'}</div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 font-mono text-sm">
+            <div className="bg-subtle p-3.5 sm:p-4 rounded-lg card-3d-sm min-w-0">
+              <div className="text-ink-muted text-[11px] uppercase tracking-wider mb-1 font-medium">
+                LLM Inference Engine
+              </div>
+              <div className="font-semibold text-ink break-all text-xs sm:text-sm">
+                {activeModelName}
+              </div>
             </div>
-            <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-              <div className="text-slate-500 dark:text-slate-400 text-xs uppercase mb-1">Session Trace ID</div>
-              <div className="font-bold text-emerald-600 dark:text-emerald-400">{decisionData.session_id || 'SYS-IDLE'}</div>
+            <div className="bg-subtle p-3.5 sm:p-4 rounded-lg card-3d-sm min-w-0">
+              <div className="text-ink-muted text-[11px] uppercase tracking-wider mb-1 font-medium">
+                Session Trace ID
+              </div>
+              <div className="font-semibold text-sage tabular-nums text-xs sm:text-sm">
+                {decisionData.session_id || 'SYS-IDLE'}
+              </div>
             </div>
-            <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-              <div className="text-slate-500 dark:text-slate-400 text-xs uppercase mb-1">Execution Status</div>
-              <div className="font-bold text-blue-600 dark:text-blue-400 uppercase">{decisionData.validation_status || 'PASSED'}</div>
+            <div className="bg-subtle p-3.5 sm:p-4 rounded-lg card-3d-sm min-w-0">
+              <div className="text-ink-muted text-[11px] uppercase tracking-wider mb-1 font-medium">
+                Execution Status
+              </div>
+              <div className="font-semibold text-slate-ink uppercase text-xs sm:text-sm">
+                {decisionData.validation_status || 'PASSED'}
+              </div>
             </div>
           </div>
         </div>
