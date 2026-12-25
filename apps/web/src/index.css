@@ -1,50 +1,392 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Monochrome research UI tokens using RGB channels for Tailwind v3 opacity support. */
+:root {
+  color-scheme: light;
+
+  /* Light Mode — Warm Cream with Crisp Blackish Outlines & Warm 3D Depth */
+  --bg-canvas: 236 229 216;      /* #ECE5D8 */
+  --bg-sidebar: 229 221 207;     /* #E5DDCF */
+  --bg-surface: 250 245 236;     /* #FAF5EC */
+  --bg-subtle: 243 238 227;      /* #F3EEE3 */
+  --bg-hover: 232 223 208;       /* #E8DFD0 */
+
+  /* Light embeds/code wells stay warm cream-paper (never harsh black blocks) */
+  --bg-code: 241 235 223;        /* #F1EBDF */
+  --text-code: 28 25 23;         /* #1C1917 */
+
+  --border-subtle: 156 146 128;  /* #9C9280 — inner dividers */
+  --border-strong: 28 25 23;     /* #1C1917 — sharp blackish outlines */
+
+  --text-primary: 20 19 17;      /* #141311 */
+  --text-secondary: 68 62 53;    /* #443E35 */
+  --text-muted: 96 89 77;        /* #60594D */
+
+  /* High-contrast monochrome ink-black primary accent */
+  --accent: 28 25 23;            /* #1C1917 */
+  --accent-hover: 41 37 36;      /* #292524 */
+  --accent-fg: 250 245 236;      /* #FAF5EC */
+  --accent-soft: 232 223 208;    /* #E8DFD0 */
+  --accent-border: 28 25 23;     /* #1C1917 */
+
+  /* Monochrome neutral shades (errors remain subtly muted oxblood) */
+  --tone-sage: 28 25 23;         /* #1C1917 */
+  --tone-sage-soft: 233 228 216; /* #E9E4D8 */
+  --tone-slate: 48 45 40;        /* #302D28 */
+  --tone-slate-soft: 229 224 212;/* #E5E0D4 */
+  --tone-brass: 62 58 51;        /* #3E3A33 */
+  --tone-brass-soft: 235 229 216;/* #EBE5D8 */
+  --tone-mauve: 72 68 61;        /* #48443D */
+  --tone-mauve-soft: 227 222 210;/* #E3DED2 */
+  --tone-oxide: 122 38 34;       /* #7A2622 */
+  --tone-oxide-soft: 244 228 224;/* #F4E4E0 */
+  --tone-teal: 38 36 32;         /* #262420 */
+  --tone-teal-soft: 231 226 214; /* #E7E2D6 */
+
+  /* Tactile 3D depth tokens (inspired by EasyFinePrint) */
+  --edge-card: #1c1917;
+  --edge-card-strong: #000000;
+  --shadow-card: #1c1917;
+  --shadow-card-hover: #000000;
+  --edge-btn: #1c1917;
+  --shadow-btn: #8c806c;
+  --shadow-btn-hover: #6e6352;
+  --shadow-btn-primary: #8c806c;
+  --shadow-well: #8c806c;
+
+  --bg-gradient:
+    radial-gradient(
+      110% 55% at 50% 0%,
+      rgba(247, 240, 226, 0.55) 0%,
+      rgba(247, 240, 226, 0) 65%
+    ),
+    radial-gradient(
+      100% 65% at 50% 100%,
+      rgba(208, 193, 168, 0.48) 0%,
+      rgba(208, 193, 168, 0) 65%
+    ),
+    linear-gradient(180deg, #f2eadc 0%, #ece5d8 48%, #dfd4c0 100%);
+
+  --shadow-panel: 4px 4px 0 0 #1c1917;
+  --shadow-control: 2.5px 2.5px 0 0 #8c806c;
+  --shadow-rail: 3px 0 0 0 #1c1917;
+
+  --slider-track: #cfc5b3;
+  --slider-thumb: #1c1917;
+
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Dark Mode — All Black with Warm Creamy Outlines & Selective Cream Elements */
+  --bg-canvas: 7 7 7;            /* #070707 */
+  --bg-sidebar: 10 10 9;         /* #0A0A09 */
+  --bg-surface: 14 14 13;        /* #0E0E0D */
+  --bg-subtle: 21 20 18;         /* #151412 */
+  --bg-hover: 34 32 28;          /* #22201C */
+
+  --bg-code: 6 6 5;              /* #060605 */
+  --text-code: 237 228 211;      /* #EDE4D3 */
+
+  --border-subtle: 86 80 70;     /* #565046 — inner dividers */
+  --border-strong: 232 223 207;  /* #E8DFCF — crisp warm creamy outlines */
+
+  --text-primary: 242 236 224;   /* #F2ECE0 */
+  --text-secondary: 201 191 174; /* #C9BFAE */
+  --text-muted: 154 144 126;     /* #9A907E */
+
+  /* Warm creamy primary accent (buttons, active nav, key pills) */
+  --accent: 234 224 206;         /* #EAE0CE */
+  --accent-hover: 244 236 224;   /* #F4ECE0 */
+  --accent-fg: 20 19 17;         /* #141311 */
+  --accent-soft: 234 224 206;    /* #EAE0CE — creamy highlight callout */
+  --accent-border: 20 19 17;     /* #141311 */
+
+  /* Harmonized warm neutral tones (errors remain subtly muted rose-ash) */
+  --tone-sage: 232 223 207;      /* #E8DFCF */
+  --tone-sage-soft: 28 26 22;    /* #1C1A16 */
+  --tone-slate: 214 205 189;     /* #D6CDBD */
+  --tone-slate-soft: 28 26 22;   /* #1C1A16 */
+  --tone-brass: 230 215 188;     /* #E6D7BC */
+  --tone-brass-soft: 34 29 22;   /* #221D16 */
+  --tone-mauve: 219 210 194;     /* #DBD2C2 */
+  --tone-mauve-soft: 28 26 22;   /* #1C1A16 */
+  --tone-oxide: 232 168 160;     /* #E8A8A0 */
+  --tone-oxide-soft: 38 22 21;   /* #261615 */
+  --tone-teal: 207 198 182;      /* #CFC6B6 */
+  --tone-teal-soft: 28 26 22;    /* #1C1A16 */
+
+  /* Tactile 3D depth tokens (Dark: layered black + warm greige extrusion) */
+  --edge-card: #e8dfcf;
+  --edge-card-strong: #f4ece0;
+  --shadow-card: #615a4e;
+  --shadow-card-hover: #8f8675;
+  --edge-btn: #e8dfcf;
+  --shadow-btn: #615a4e;
+  --shadow-btn-hover: #8f8675;
+  --shadow-btn-primary: #6b6355;
+  --shadow-well: #524c42;
+
+  --bg-gradient: linear-gradient(180deg, #070707 0%, #070707 100%);
+
+  --shadow-panel: 4px 4px 0 0 #070707, 5px 5px 0 0 #615a4e;
+  --shadow-control: 2.5px 2.5px 0 0 #524c42;
+  --shadow-rail: 3px 0 0 0 #464037;
+
+  --slider-track: #3a362f;
+  --slider-thumb: #eae0ce;
+}
+
 @layer base {
-  :root {
-    font-family: 'Inter', system-ui, sans-serif;
-  }
-  
+  html,
   body {
-    @apply bg-slate-50 text-slate-900 antialiased min-h-screen;
+    background-color: rgb(var(--bg-canvas));
+    background-image: var(--bg-gradient);
+    background-attachment: fixed;
+    color: rgb(var(--text-primary));
+    @apply antialiased min-h-screen;
   }
 
-  .dark body {
-    @apply bg-slate-950 text-slate-100;
+  ::selection {
+    background-color: rgb(var(--accent));
+    color: rgb(var(--accent-fg));
   }
 
   /* Custom Minimal Scrollbar */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 rounded-full transition-colors;
+    background-color: rgb(var(--border-subtle));
+    border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-400;
+    background-color: rgb(var(--text-muted));
   }
-  .dark ::-webkit-scrollbar-thumb {
-    @apply bg-slate-700;
+
+  /* Custom Range Slider */
+  input[type="range"].alos-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--slider-track);
+    border: 1px solid var(--edge-card);
+    outline: none;
   }
-  .dark ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-600;
+  input[type="range"].alos-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background: var(--slider-thumb);
+    border: 1.5px solid var(--edge-card);
+    box-shadow: 2px 2px 0 0 var(--shadow-btn);
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  input[type="range"].alos-slider::-webkit-slider-thumb:hover {
+    transform: translate(-0.5px, -0.5px);
+    box-shadow: 2.5px 2.5px 0 0 var(--shadow-btn-hover);
+  }
+  input[type="range"].alos-slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background: var(--slider-thumb);
+    border: 1.5px solid var(--edge-card);
+    box-shadow: 2px 2px 0 0 var(--shadow-btn);
+    cursor: pointer;
   }
 }
 
-@layer utilities {
-  .glass {
-    @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-lg;
+@layer components {
+  /* Tactile 3D Cards & Tables (EasyFinePrint style) */
+  .card-3d {
+    border: 1px solid var(--edge-card);
+    box-shadow: 4px 4px 0 0 var(--shadow-card);
   }
-  .dark .glass {
-    @apply bg-slate-900/60 backdrop-blur-md border border-slate-800/50 shadow-xl;
+
+  .dark .card-3d {
+    box-shadow: 4px 4px 0 0 #070707, 5px 5px 0 0 #615a4e;
+  }
+
+  .card-3d-sm {
+    border: 1px solid var(--edge-card);
+    box-shadow: 2.5px 2.5px 0 0 var(--shadow-well);
+  }
+
+  .dark .card-3d-sm {
+    box-shadow: 2.5px 2.5px 0 0 #070707, 3.5px 3.5px 0 0 #524c42;
+  }
+
+  .card-3d-interactive {
+    border: 1px solid var(--edge-card);
+    box-shadow: 3px 3px 0 0 var(--shadow-card);
+    transition:
+      transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 0.14s ease,
+      background-color 0.14s ease;
+  }
+
+  .dark .card-3d-interactive {
+    box-shadow: 3px 3px 0 0 #070707, 4px 4px 0 0 #615a4e;
+  }
+
+  @media (hover: hover) {
+    .card-3d-interactive:hover {
+      transform: translate(-1px, -1px);
+      border-color: var(--edge-card-strong);
+      box-shadow: 4px 4px 0 0 var(--shadow-card-hover);
+    }
+
+    .dark .card-3d-interactive:hover {
+      box-shadow: 4px 4px 0 0 #070707, 5px 5px 0 0 #8f8675;
+    }
+  }
+
+  .table-3d {
+    border: 1px solid var(--edge-card);
+    box-shadow: 4px 4px 0 0 var(--shadow-card);
+  }
+
+  .dark .table-3d {
+    box-shadow: 4px 4px 0 0 #070707, 5px 5px 0 0 #615a4e;
+  }
+
+  /* Tactile 3D Buttons */
+  .btn-3d-primary {
+    border: 1px solid var(--edge-btn);
+    box-shadow: 3px 3px 0 0 var(--shadow-btn-primary);
+    transition:
+      transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  @media (hover: hover) {
+    .btn-3d-primary:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 0 var(--shadow-btn-primary);
+    }
+  }
+
+  .btn-3d-primary:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 0 var(--shadow-btn-primary);
+  }
+
+  .btn-3d-primary:disabled {
+    box-shadow: 1px 1px 0 0 var(--shadow-btn-primary);
+  }
+
+  .btn-3d-secondary {
+    border: 1px solid var(--edge-btn);
+    box-shadow: 2.5px 2.5px 0 0 var(--shadow-btn);
+    transition:
+      transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  @media (hover: hover) {
+    .btn-3d-secondary:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      border-color: var(--edge-card-strong);
+      box-shadow: 3.5px 3.5px 0 0 var(--shadow-btn-hover);
+    }
+  }
+
+  .btn-3d-secondary:active:not(:disabled) {
+    transform: translate(1.5px, 1.5px);
+    box-shadow: 1px 1px 0 0 var(--shadow-btn);
+  }
+
+  .btn-3d-secondary:disabled {
+    box-shadow: none;
+  }
+
+  .btn-3d-sm {
+    border: 1px solid var(--edge-btn);
+    box-shadow: 2px 2px 0 0 var(--shadow-btn);
+    transition:
+      transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  @media (hover: hover) {
+    .btn-3d-sm:hover:not(:disabled) {
+      transform: translate(-0.5px, -0.5px);
+      border-color: var(--edge-card-strong);
+      box-shadow: 2.5px 2.5px 0 0 var(--shadow-btn-hover);
+    }
+  }
+
+  .btn-3d-sm:active:not(:disabled) {
+    transform: translate(1.5px, 1.5px);
+    box-shadow: 0.5px 0.5px 0 0 var(--shadow-btn);
+  }
+
+  .btn-3d-sm:disabled {
+    box-shadow: none;
+  }
+
+  /* Tactile Inputs & Badges */
+  .input-3d {
+    border: 1px solid var(--edge-card);
+    box-shadow: 2px 2px 0 0 var(--shadow-well);
+    transition:
+      box-shadow 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .input-3d:focus:not(:disabled) {
+    border-color: var(--edge-card-strong);
+    box-shadow: 3px 3px 0 0 var(--shadow-card);
+  }
+
+  .badge-3d {
+    border: 1px solid var(--edge-card);
+    box-shadow: 1.5px 1.5px 0 0 var(--shadow-well);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-3d-interactive,
+  .btn-3d-primary,
+  .btn-3d-secondary,
+  .btn-3d-sm {
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .card-3d-interactive:hover,
+  .btn-3d-primary:hover:not(:disabled),
+  .btn-3d-primary:active:not(:disabled),
+  .btn-3d-secondary:hover:not(:disabled),
+  .btn-3d-secondary:active:not(:disabled),
+  .btn-3d-sm:hover:not(:disabled),
+  .btn-3d-sm:active:not(:disabled) {
+    transform: none;
   }
 }
 

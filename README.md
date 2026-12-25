@@ -9,7 +9,7 @@ This research project leverages a deterministic statistical agent alongside a dy
 - **Backend**: [FastAPI](https://fastapi.tiangolo.com/) & [LangGraph](https://python.langchain.com/v0.1/docs/langgraph/) (stateful multi-agent workflows), served via Vercel Python Functions in production (`api/index.py`).
 - **Database**: [Supabase](https://supabase.com/) (Postgres) storing pre-aggregated learner states (`learner_states`) and token-scoped orchestration logs (`session_logs`) with Row Level Security locked down to `service_role`.
 - **LLM Gateway**: `litellm` with **Mistral (`open-mistral-nemo`) as primary**, automatically falling back to Groq (`llama-3.3-70b-versatile` → `llama-3.1-8b-instant`) for both pedagogical reasoning and conflict resolution when rate-limited or unavailable.
-- **Frontend**: React (SPA), Vite, and [Tailwind CSS v3](https://tailwindcss.com/) with responsive mobile layout, dark mode, and `/api` proxying for same-origin requests.
+- **Frontend**: React (SPA), Vite, and [Tailwind CSS v3](https://tailwindcss.com/) with a tactile 3D monochrome UI (cream light mode with ink outlines and all-black dark mode with warm cream accents), `IBM Plex Sans`/`Mono` typography, persistent theme toggle, responsive mobile views, and `/api` proxying for same-origin requests.
 - **Data Pipeline**: Standalone Hugging Face → Supabase ingestion script (`scripts/dataset/ingest_to_supabase.py`) supporting both pre-aggregated repos and direct `mgor/EDNet` streaming.
 
 ## 🧠 System Architecture
@@ -139,7 +139,7 @@ The repository is configured via `vercel.json` and `api/index.py` to deploy both
 
 ## 🧩 Key Features
 
-- **Real-Time Orchestration**: Watch agents propose and negotiate interventions live on the Diagnostics Dashboard.
-- **EDNet Analytics**: Global accuracy, learner level breakdown, and radar chart aggregated directly in Postgres via SQL RPC.
-- **Per-Tab Isolated Session Logs**: Each browser tab gets a fresh `SYS-IDLE` ready state (`System ready. Waiting for student evaluation.`), then mints a 6-char display ID (`ALO-SES-XXXXXX`) paired with a 128-bit secret token stored in `sessionStorage`. Supabase stores only the SHA-256 hash (`session_token_hash`). Refreshing keeps the same session; opening a new tab starts a completely isolated session.
-- **Dynamic Configuration**: Adjust LLM routing, confidence thresholds, and tracing preferences in the Settings panel.
+- **Real-Time Orchestration**: Watch agents propose and negotiate interventions live on the Diagnostics Dashboard. Each new tab automatically selects a randomized EDNet student from Supabase via `get_random_learner_id()` (scoped to `sessionStorage`, falling back to the configured *Default Subject ID* if unreachable).
+- **EDNet Analytics**: Global accuracy, learner level breakdown, and a theme-aware, mobile-responsive radar chart aggregated directly in Postgres via SQL RPC.
+- **Per-Tab Isolated Session Logs**: Each browser tab gets a fresh `SYS-IDLE` ready state (`System ready. Waiting for student evaluation.`), then mints a 6-char display ID (`ALO-SES-XXXXXX`) paired with a 128-bit secret token stored in `sessionStorage`. Supabase stores only the SHA-256 hash (`session_token_hash`). Logs render as a data table on desktop and stacked cards on mobile; refreshing keeps the same session, and opening a new tab starts a completely isolated session.
+- **Dynamic Configuration**: Adjust LLM routing, confidence thresholds, fallback student ID, and tracing preferences in a mobile-responsive Settings panel.
