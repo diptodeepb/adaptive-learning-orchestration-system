@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Settings as SettingsIcon, Save, Server, Sliders, Database, BrainCircuit, ShieldAlert } from 'lucide-react';
 
 export default function Settings() {
@@ -13,9 +13,18 @@ export default function Settings() {
 
   useEffect(() => {
     // Load from local storage on mount
+    const validModels = [
+      'mistral/open-mistral-nemo',
+      'groq/llama-3.3-70b-versatile',
+      'groq/llama-3.1-8b-instant',
+    ];
     const saved = localStorage.getItem('alo_settings');
     if (saved) {
-      setConfig(JSON.parse(saved));
+      const parsed = JSON.parse(saved);
+      if (!validModels.includes(parsed.model)) {
+        parsed.model = 'mistral/open-mistral-nemo';
+      }
+      setConfig(parsed);
     }
   }, []);
 
@@ -97,9 +106,9 @@ export default function Settings() {
                   onChange={(e) => handleChange('model', e.target.value)}
                   className="w-full appearance-none bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pl-4 pr-10 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700 dark:text-slate-200 shadow-sm transition-colors text-sm sm:text-base cursor-pointer"
                 >
+                  <option value="mistral/open-mistral-nemo">Mistral (Open-Nemo) - Primary</option>
                   <option value="groq/llama-3.3-70b-versatile">Groq (Llama 3.3 70B)</option>
-                  <option value="mistral/open-mistral-nemo">Mistral (Open-Nemo)</option>
-                  <option value="openrouter/meta-llama/llama-3.1-8b-instruct:free">OpenRouter (Llama 3.1 8B Free)</option>
+                  <option value="groq/llama-3.1-8b-instant">Groq (Llama 3.1 8B Instant)</option>
                 </select>
                 <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 dark:text-slate-400">
                   <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
@@ -110,7 +119,7 @@ export default function Settings() {
           
           <div className="bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 p-3 rounded-lg border border-purple-200 dark:border-purple-800/50 flex items-start gap-3 text-xs font-mono">
             <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span>Changing providers may require restarting the backend if environment keys are missing.</span>
+            <span>Make sure the selected provider's API key is configured on the backend.</span>
           </div>
         </div>
 

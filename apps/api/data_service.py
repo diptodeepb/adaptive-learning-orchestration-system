@@ -1,80 +1,107 @@
-import os
-from pathlib import Path
 from packages.schemas.state import LearnerState
-from datasets import load_dataset
-from dotenv import load_dotenv
+from apps.api.supabase_client import get_supabase_client
 
-load_dotenv(Path(__file__).parent / '.env')
-HF_TOKEN = os.getenv("HF_TOKEN")
-TARGET_REPO = os.getenv("HF_TARGET_REPO")
-
-import threading
-
-_cached_df = None
-_download_lock = threading.Lock()
-
-def get_aggregated_data():
-    global _cached_df
-    
-    # Fast path if already loaded
-    if _cached_df is not None:
-        return _cached_df
-        
-    if not HF_TOKEN:
-        print("WARNING: HF_TOKEN not found in .env. Using mock fallback data.")
-        return None
-
-    # Wait for lock if another thread is downloading
-    with _download_lock:
-        # Check again in case it was loaded while waiting for the lock
-        if _cached_df is not None:
-            return _cached_df
-            
-        try:
-            print(f"Downloading aggregated student states from {TARGET_REPO}...")
-            # Since this aggregated dataset is tiny (a few MBs), we just load the whole thing into memory
-            ds = load_dataset(TARGET_REPO, split="train", token=HF_TOKEN)
-            _cached_df = ds.to_pandas()
-            return _cached_df
-        except Exception as e:
-            print(f"WARNING: Failed to load from Hugging Face: {e}")
-            return None
 
 def fetch_learner_state(subject_id: str) -> LearnerState:
-    """
-    Production-grade API: Fetches the pre-calculated mastery scores
-    from the tiny aggregated dataset stored on Hugging Face Hub.
-    """
-    df = get_aggregated_data()
-    
-    if df is not None:
-        # Fast pandas lookup
-        user_data = df[df['subject_id'] == subject_id]
-        if not user_data.empty:
-            row = user_data.iloc[0]
-            mastery_score = float(row['mastery_score'])
-            return LearnerState(
-                mastery=mastery_score,
-                uncertainty=round(1.0 - mastery_score, 2),
-                concept_id=str(row['last_question_id']),
-                recent_scores=[mastery_score],
-                active_misconceptions=[]
+    """Fetch a pre-aggregated learner mastery state from Supabase."""
+    client = get_supabase_client()
+    if client is not None:
+        try:
+            response = (
+                client.table("learner_states")
+                .select("subject_id, mastery_score, last_question_id")
+                .eq("subject_id", subject_id)
+                .maybe_single()
+                .execute()
             )
-            
-    # Default state if student not found or DB not initialized
+            row = response.data if response else None
+            if row:
+                mastery_score = float(row["mastery_score"])
+                return LearnerState(
+                    mastery=mastery_score,
+                    uncertainty=round(1.0 - mastery_score, 2),
+                    concept_id=str(row.get("last_question_id") or "unknown"),
+                )
+        except Exception as e:
+            print(f"WARNING: Failed to fetch learner state from Supabase: {e}")
+
+    # Default state if student not found or Supabase is not initialized
     return LearnerState(
         mastery=0.1,
         uncertainty=0.9,
         concept_id="unknown",
-        recent_scores=[],
-        active_misconceptions=[]
     )
 
+
 def get_random_subject_id() -> str:
-    """Returns a random subject_id from the aggregated dataset."""
-    df = get_aggregated_data()
-    if df is not None and not df.empty:
-        # Get a random row
-        random_row = df.sample(1).iloc[0]
-        return str(random_row['subject_id'])
-    return "u63386" # Fallback
+    """Return a random subject_id from Supabase via SQL RPC."""
+    client = get_supabase_client()
+    if client is not None:
+        try:
+            response = client.rpc("get_random_learner_id").execute()
+            if response and response.data:
+                return str(response.data)
+        except Exception as e:
+            print(f"WARNING: Failed to fetch random learner from Supabase: {e}")
+
+    return "u63386"  # Fallback
+
+
+def get_analytics_summary() -> dict | None:
+    """Return global dataset statistics computed in Postgres via SQL RPC."""
+    client = get_supabase_client()
+    if client is None:
+        return None
+
+    try:
+        response = client.rpc("get_analytics_summary").execute()
+        rows = response.data if response else None
+        if not rows:
+            return None
+        row = rows[0] if isinstance(rows, list) else rows
+        if not row or int(row.get("total_students", 0)) == 0:
+            return None
+        return row
+    except Exception as e:
+        print(f"WARNING: Failed to fetch analytics summary from Supabase: {e}")
+        return None
+
+
+def fetch_session_logs(session_token_hash: str, limit: int = 200) -> list[dict]:
+    """Return the most recent logs strictly scoped to a session token hash (newest first)."""
+    if not session_token_hash:
+        return []
+
+    client = get_supabase_client()
+    if client is None:
+        return []
+
+    try:
+        response = (
+            client.table("session_logs")
+            .select("time, tag, type, text, session_id")
+            .eq("session_token_hash", session_token_hash)
+            .order("created_at", desc=True)
+            .order("id", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return response.data if response and response.data else []
+    except Exception as e:
+        print(f"WARNING: Failed to fetch session logs from Supabase: {e}")
+        return []
+
+
+def insert_session_logs(entries: list[dict]) -> None:
+    """Persist one or more session log entries to Supabase."""
+    if not entries:
+        return
+
+    client = get_supabase_client()
+    if client is None:
+        return
+
+    try:
+        client.table("session_logs").insert(entries).execute()
+    except Exception as e:
+        print(f"WARNING: Failed to insert session logs into Supabase: {e}")

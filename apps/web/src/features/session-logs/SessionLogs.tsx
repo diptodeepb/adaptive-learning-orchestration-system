@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Database, Fingerprint, Terminal, ChevronLeft, ChevronRight } from 'lucide-react';
+import { apiUrl } from '../../lib/api';
 
 interface LogEntry {
   time: string;
@@ -12,19 +13,35 @@ interface LogEntry {
 const SessionLogs: React.FC = () => {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sessionId, setSessionId] = useState(localStorage.getItem('active_session_id') || 'SYS-IDLE');
+  const [sessionId, setSessionId] = useState(sessionStorage.getItem('active_session_id') || 'SYS-IDLE');
+  const [idleLog] = useState<LogEntry>(() => ({
+    time: new Date().toISOString().slice(11, 19),
+    tag: 'SYSTEM',
+    type: 'info',
+    text: 'System ready. Waiting for student evaluation.',
+    session_id: 'SYS-IDLE',
+  }));
   
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
 
   const fetchLogs = async () => {
+    const token = sessionStorage.getItem('active_session_token');
+    if (!token) {
+      setLogs([idleLog]);
+      setLoading(false);
+      return;
+    }
+
     try {
-      const res = await fetch('http://localhost:8000/api/v1/logs');
+      const res = await fetch(apiUrl('/api/v1/logs'), {
+        headers: { 'X-Session-Token': token },
+      });
       if (res.ok) {
         const data = await res.json();
-        // Reverse to show newest first, or keep chronological. We'll reverse for a standard log view.
-        setLogs(data.reverse());
+        // API returns logs for this session newest-first
+        setLogs(data.length > 0 ? data : [idleLog]);
       }
     } catch (e) {
       console.error("Failed to fetch logs", e);
@@ -37,12 +54,14 @@ const SessionLogs: React.FC = () => {
     fetchLogs();
     
     const handleSessionUpdate = () => {
-      setSessionId(localStorage.getItem('active_session_id') || 'SYS-IDLE');
+      const nextId = sessionStorage.getItem('active_session_id') || 'SYS-IDLE';
+      setSessionId(nextId);
+      setCurrentPage(1);
       fetchLogs();
     };
     
     window.addEventListener('sessionUpdate', handleSessionUpdate);
-    // Poll every 3 seconds for new logs just in case
+    // Poll every 3 seconds for new logs in this session
     const interval = setInterval(fetchLogs, 3000);
     
     return () => {
@@ -76,7 +95,7 @@ const SessionLogs: React.FC = () => {
             Orchestrator Logs
           </h1>
           <p className="text-slate-500 dark:text-slate-400 mt-2 font-mono text-sm">
-            Live system events and orchestrator decision logs.
+            Events and decisions recorded for this session.
           </p>
         </div>
         
@@ -114,7 +133,7 @@ const SessionLogs: React.FC = () => {
                   <td colSpan={4} className="p-12 text-center">
                     <div className="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
                       <Terminal className="w-10 h-10 mb-3 opacity-20" />
-                      <p>No logs available. Waiting for system execution.</p>
+                      <p>No logs for this session yet. Run the orchestrator to start.</p>
                     </div>
                   </td>
                 </tr>
