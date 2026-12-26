@@ -182,7 +182,7 @@ def parse_verbose_logging(raw_value: str | None) -> bool:
 
 def parse_max_log_entries(raw_value: str | None) -> int:
     if raw_value is None or not raw_value.strip():
-        return 50
+        return 100
     try:
         parsed = int(raw_value.strip())
     except ValueError:
@@ -201,7 +201,7 @@ def parse_max_log_entries(raw_value: str | None) -> int:
 @app.get("/api/v1/logs")
 def get_logs(
     x_session_token: str | None = Header(default=None),
-    limit: int = Query(default=50, ge=1, le=1000),
+    limit: int = Query(default=100, ge=1, le=1000),
 ):
     if not x_session_token:
         raise HTTPException(status_code=401, detail="Missing X-Session-Token header")

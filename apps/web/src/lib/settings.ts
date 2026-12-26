@@ -44,7 +44,7 @@ export const DEFAULT_SETTINGS: AlosSettings = {
   model: 'mistral/open-mistral-nemo',
   tracingEnabled: true,
   confidenceThreshold: 0.7,
-  maxContextLogs: 50,
+  maxContextLogs: 100,
 };
 
 export function sanitizeSettings(raw: Partial<AlosSettings> | null | undefined): AlosSettings {

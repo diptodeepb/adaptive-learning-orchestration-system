@@ -1,9 +1,5 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/logo.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="apps/web/public/logo-light.svg" />
-    <img src="apps/web/public/logo-light.svg" alt="ALOS Logo" width="96" height="96" />
-  </picture>
+  <img src="apps/web/public/logo-light.svg" alt="ALOS Logo (Light)" width="88" height="88" />&nbsp;&nbsp;&nbsp;<img src="apps/web/public/logo.svg" alt="ALOS Logo (Dark)" width="88" height="88" />
   <h1>ALOS: Adaptive Learning Orchestration System</h1>
   <p>
     An intelligent, multi-agent platform designed to orchestrate pedagogical interventions based on learner mastery and system uncertainty, utilizing the EDNet dataset.
@@ -40,6 +36,7 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
 - `packages/schemas/` - Shared Pydantic/TypedDict state schemas with strict value and pattern bounds.
 - `scripts/dataset/` - One-time Hugging Face → Supabase ingestion script (`ingest_to_supabase.py`) and isolated `requirements.txt`.
 - `supabase/migrations/` - SQL schema, RLS policies, `service_role` grants, and RPC functions (`20261225000000_init_alos.sql`, `20261226000000_subject_id_constraints.sql`).
+- `docs/research/` - Research & architecture notes ([index](docs/research/README.md): architecture, models, datasets, evaluation protocol, and observations).
 - `vercel.json` - Single-project Vercel monorepo config (frontend build, API rewrites, `excludeFiles`, and `bom1` region).
 
 ## 🛠️ Prerequisites
