@@ -8,75 +8,75 @@
 :root {
   color-scheme: light;
 
-  /* Light Mode — Warm Cream with Crisp Blackish Outlines & Warm 3D Depth */
-  --bg-canvas: 236 229 216;      /* #ECE5D8 */
-  --bg-sidebar: 229 221 207;     /* #E5DDCF */
-  --bg-surface: 250 245 236;     /* #FAF5EC */
-  --bg-subtle: 243 238 227;      /* #F3EEE3 */
-  --bg-hover: 232 223 208;       /* #E8DFD0 */
+  /* Light Mode — Warm Cream Paper, Coffee Brown Core & Muted Editorial Accents */
+  --bg-canvas: 238 231 218;      /* #EEE7DA */
+  --bg-sidebar: 229 220 205;     /* #E5DCCD */
+  --bg-surface: 253 250 244;     /* #FDFAF4 */
+  --bg-subtle: 243 237 226;      /* #F3EDE2 */
+  --bg-hover: 232 223 207;       /* #E8DFCF */
 
-  /* Light embeds/code wells stay warm cream-paper (never harsh black blocks) */
-  --bg-code: 241 235 223;        /* #F1EBDF */
-  --text-code: 28 25 23;         /* #1C1917 */
+  /* Warm parchment code well (distinct from cream cards, never harsh black) */
+  --bg-code: 236 228 214;        /* #ECE4D6 */
+  --text-code: 56 36 26;         /* #38241A */
 
-  --border-subtle: 156 146 128;  /* #9C9280 — inner dividers */
-  --border-strong: 28 25 23;     /* #1C1917 — sharp blackish outlines */
+  --border-subtle: 168 148 128;  /* #A89480 — warm latte inner dividers */
+  --border-strong: 74 47 35;     /* #4A2F23 — crisp roasted coffee outlines */
 
-  --text-primary: 20 19 17;      /* #141311 */
-  --text-secondary: 68 62 53;    /* #443E35 */
-  --text-muted: 96 89 77;        /* #60594D */
+  --text-primary: 42 26 19;      /* #2A1A13 — deep espresso */
+  --text-secondary: 84 56 42;    /* #54382A — medium roast */
+  --text-muted: 112 83 65;       /* #705341 — café au lait brown */
 
-  /* High-contrast monochrome ink-black primary accent */
-  --accent: 28 25 23;            /* #1C1917 */
-  --accent-hover: 41 37 36;      /* #292524 */
-  --accent-fg: 250 245 236;      /* #FAF5EC */
-  --accent-soft: 232 223 208;    /* #E8DFD0 */
-  --accent-border: 28 25 23;     /* #1C1917 */
+  /* Coffee brown primary accent */
+  --accent: 92 58 38;            /* #5C3A26 */
+  --accent-hover: 74 46 30;      /* #4A2E1E */
+  --accent-fg: 252 248 241;      /* #FCF8F1 */
+  --accent-soft: 235 223 205;    /* #EBDFCD — warm cappuccino highlight */
+  --accent-border: 62 39 27;     /* #3E271B */
 
-  /* Monochrome neutral shades (errors remain subtly muted oxblood) */
-  --tone-sage: 28 25 23;         /* #1C1917 */
-  --tone-sage-soft: 233 228 216; /* #E9E4D8 */
-  --tone-slate: 48 45 40;        /* #302D28 */
-  --tone-slate-soft: 229 224 212;/* #E5E0D4 */
-  --tone-brass: 62 58 51;        /* #3E3A33 */
-  --tone-brass-soft: 235 229 216;/* #EBE5D8 */
-  --tone-mauve: 72 68 61;        /* #48443D */
-  --tone-mauve-soft: 227 222 210;/* #E3DED2 */
-  --tone-oxide: 122 38 34;       /* #7A2622 */
-  --tone-oxide-soft: 244 228 224;/* #F4E4E0 */
-  --tone-teal: 38 36 32;         /* #262420 */
-  --tone-teal-soft: 231 226 214; /* #E7E2D6 */
+  /* Deep ink-like editorial accents (harmonized with coffee & cream paper) */
+  --tone-sage: 52 94 64;         /* #345E40 — botanical sage */
+  --tone-sage-soft: 223 233 221; /* #DFE9DD */
+  --tone-slate: 44 76 104;       /* #2C4C68 — fountain-pen slate blue */
+  --tone-slate-soft: 221 229 236;/* #DDE5EC */
+  --tone-brass: 138 88 26;       /* #8A581A — roasted amber-ochre */
+  --tone-brass-soft: 242 229 205;/* #F2E5CD */
+  --tone-mauve: 102 68 98;       /* #664462 — muted plum-mauve */
+  --tone-mauve-soft: 234 224 231;/* #EAE0E7 */
+  --tone-oxide: 138 42 36;       /* #8A2A24 — deep oxblood */
+  --tone-oxide-soft: 245 225 221;/* #F5E1DD */
+  --tone-teal: 38 88 86;         /* #265856 — vintage library teal */
+  --tone-teal-soft: 220 232 229; /* #DCE8E5 */
 
-  /* Tactile 3D depth tokens (inspired by EasyFinePrint) */
-  --edge-card: #1c1917;
-  --edge-card-strong: #000000;
-  --shadow-card: #1c1917;
-  --shadow-card-hover: #000000;
-  --edge-btn: #1c1917;
-  --shadow-btn: #8c806c;
-  --shadow-btn-hover: #6e6352;
-  --shadow-btn-primary: #8c806c;
-  --shadow-well: #8c806c;
+  /* Tactile 3D depth tokens (Light: roasted coffee edges & latte shadows) */
+  --edge-card: #4a2f23;
+  --edge-card-strong: #2a1a13;
+  --shadow-card: #5c3a26;
+  --shadow-card-hover: #3e271b;
+  --edge-btn: #4a2f23;
+  --shadow-btn: #9a7d65;
+  --shadow-btn-hover: #7a5c46;
+  --shadow-btn-primary: #a4866c;
+  --shadow-well: #9a7d65;
 
   --bg-gradient:
     radial-gradient(
-      110% 55% at 50% 0%,
-      rgba(247, 240, 226, 0.55) 0%,
-      rgba(247, 240, 226, 0) 65%
+      95% 50% at 50% 0%,
+      rgba(255, 250, 240, 0.65) 0%,
+      rgba(255, 250, 240, 0) 68%
     ),
     radial-gradient(
-      100% 65% at 50% 100%,
-      rgba(208, 193, 168, 0.48) 0%,
-      rgba(208, 193, 168, 0) 65%
+      80% 55% at 100% 100%,
+      rgba(198, 174, 142, 0.38) 0%,
+      rgba(198, 174, 142, 0) 68%
     ),
-    linear-gradient(180deg, #f2eadc 0%, #ece5d8 48%, #dfd4c0 100%);
+    linear-gradient(180deg, #f3ede1 0%, #eee7da 50%, #e2d5bf 100%);
 
-  --shadow-panel: 4px 4px 0 0 #1c1917;
-  --shadow-control: 2.5px 2.5px 0 0 #8c806c;
-  --shadow-rail: 3px 0 0 0 #1c1917;
+  --shadow-panel: 4px 4px 0 0 #5c3a26;
+  --shadow-control: 2.5px 2.5px 0 0 #9a7d65;
+  --shadow-rail: 3px 0 0 0 #4a2f23;
 
-  --slider-track: #cfc5b3;
-  --slider-thumb: #1c1917;
+  --slider-track: #d4c3ae;
+  --slider-thumb: #5c3a26;
 
   font-family: 'IBM Plex Sans', system-ui, sans-serif;
 }
@@ -84,63 +84,75 @@
 .dark {
   color-scheme: dark;
 
-  /* Dark Mode — All Black with Warm Creamy Outlines & Selective Cream Elements */
-  --bg-canvas: 7 7 7;            /* #070707 */
-  --bg-sidebar: 10 10 9;         /* #0A0A09 */
-  --bg-surface: 14 14 13;        /* #0E0E0D */
-  --bg-subtle: 21 20 18;         /* #151412 */
-  --bg-hover: 34 32 28;          /* #22201C */
+  /* Dark Mode — Warm Charcoal-Graphite with Cream Edges & Muted Editorial Accents */
+  --bg-canvas: 26 25 23;         /* #1A1917 */
+  --bg-sidebar: 20 19 18;        /* #141312 */
+  --bg-surface: 36 34 31;        /* #24221F */
+  --bg-subtle: 46 43 39;         /* #2E2B27 */
+  --bg-hover: 58 54 49;          /* #3A3631 */
 
-  --bg-code: 6 6 5;              /* #060605 */
-  --text-code: 237 228 211;      /* #EDE4D3 */
+  /* Warm recessed charcoal code well (no pitch black) */
+  --bg-code: 30 29 27;           /* #1E1D1B */
+  --text-code: 234 226 211;      /* #EAE2D3 */
 
-  --border-subtle: 86 80 70;     /* #565046 — inner dividers */
-  --border-strong: 232 223 207;  /* #E8DFCF — crisp warm creamy outlines */
+  --border-subtle: 82 77 69;     /* #524D45 — inner dividers */
+  --border-strong: 224 214 196;  /* #E0D6C4 — crisp warm cream outlines */
 
-  --text-primary: 242 236 224;   /* #F2ECE0 */
-  --text-secondary: 201 191 174; /* #C9BFAE */
-  --text-muted: 154 144 126;     /* #9A907E */
+  --text-primary: 240 234 222;   /* #F0EADE */
+  --text-secondary: 199 190 176; /* #C7BEB0 */
+  --text-muted: 158 150 137;     /* #9E9689 */
 
   /* Warm creamy primary accent (buttons, active nav, key pills) */
-  --accent: 234 224 206;         /* #EAE0CE */
-  --accent-hover: 244 236 224;   /* #F4ECE0 */
-  --accent-fg: 20 19 17;         /* #141311 */
-  --accent-soft: 234 224 206;    /* #EAE0CE — creamy highlight callout */
-  --accent-border: 20 19 17;     /* #141311 */
+  --accent: 234 222 200;         /* #EADEC8 */
+  --accent-hover: 244 235 218;   /* #F4EBDA */
+  --accent-fg: 24 22 20;         /* #181614 */
+  --accent-soft: 234 222 200;    /* #EADEC8 — creamy highlight callout */
+  --accent-border: 24 22 20;     /* #181614 */
 
-  /* Harmonized warm neutral tones (errors remain subtly muted rose-ash) */
-  --tone-sage: 232 223 207;      /* #E8DFCF */
-  --tone-sage-soft: 28 26 22;    /* #1C1A16 */
-  --tone-slate: 214 205 189;     /* #D6CDBD */
-  --tone-slate-soft: 28 26 22;   /* #1C1A16 */
-  --tone-brass: 230 215 188;     /* #E6D7BC */
-  --tone-brass-soft: 34 29 22;   /* #221D16 */
-  --tone-mauve: 219 210 194;     /* #DBD2C2 */
-  --tone-mauve-soft: 28 26 22;   /* #1C1A16 */
-  --tone-oxide: 232 168 160;     /* #E8A8A0 */
-  --tone-oxide-soft: 38 22 21;   /* #261615 */
-  --tone-teal: 207 198 182;      /* #CFC6B6 */
-  --tone-teal-soft: 28 26 22;    /* #1C1A16 */
+  /* Muted editorial research accents (subtle warmth & visual hierarchy) */
+  --tone-sage: 168 198 164;      /* #A8C6A4 — muted sage */
+  --tone-sage-soft: 42 50 41;    /* #2A3229 */
+  --tone-slate: 162 190 212;     /* #A2BED4 — muted slate blue */
+  --tone-slate-soft: 39 47 54;   /* #272F36 */
+  --tone-brass: 222 188 128;     /* #DEBC80 — warm amber-brass */
+  --tone-brass-soft: 54 45 31;   /* #362D1F */
+  --tone-mauve: 194 172 206;     /* #C2ACCE — dusty mauve */
+  --tone-mauve-soft: 48 42 52;   /* #302A34 */
+  --tone-oxide: 230 144 134;     /* #E69086 — muted oxide/terracotta */
+  --tone-oxide-soft: 56 33 30;   /* #38211E */
+  --tone-teal: 146 192 186;      /* #92C0BA — muted sea-teal */
+  --tone-teal-soft: 36 48 47;    /* #24302F */
 
-  /* Tactile 3D depth tokens (Dark: layered black + warm greige extrusion) */
-  --edge-card: #e8dfcf;
-  --edge-card-strong: #f4ece0;
-  --shadow-card: #615a4e;
-  --shadow-card-hover: #8f8675;
-  --edge-btn: #e8dfcf;
-  --shadow-btn: #615a4e;
-  --shadow-btn-hover: #8f8675;
-  --shadow-btn-primary: #6b6355;
-  --shadow-well: #524c42;
+  /* Tactile 3D depth tokens (grounded dark drop + crisp cream edge) */
+  --edge-card: #c9beaa;
+  --edge-card-strong: #eae0ce;
+  --shadow-card: #4a453d;
+  --shadow-card-hover: #7d7362;
+  --edge-btn: #c9beaa;
+  --shadow-btn: #4a453d;
+  --shadow-btn-hover: #7d7362;
+  --shadow-btn-primary: #6c5f4c;
+  --shadow-well: #3f3b34;
 
-  --bg-gradient: linear-gradient(180deg, #070707 0%, #070707 100%);
+  --bg-gradient:
+    radial-gradient(
+      90% 45% at 50% 0%,
+      rgba(232, 214, 180, 0.06) 0%,
+      rgba(26, 25, 23, 0) 70%
+    ),
+    radial-gradient(
+      70% 50% at 100% 100%,
+      rgba(158, 178, 160, 0.045) 0%,
+      rgba(26, 25, 23, 0) 70%
+    ),
+    linear-gradient(180deg, #1d1c1a 0%, #1a1917 55%, #161514 100%);
 
-  --shadow-panel: 4px 4px 0 0 #070707, 5px 5px 0 0 #615a4e;
-  --shadow-control: 2.5px 2.5px 0 0 #524c42;
-  --shadow-rail: 3px 0 0 0 #464037;
+  --shadow-panel: 4px 4px 0 0 #141312, 5px 5px 0 0 #4a453d;
+  --shadow-control: 2.5px 2.5px 0 0 #3f3b34;
+  --shadow-rail: 3px 0 0 0 #0e0d0c;
 
-  --slider-track: #3a362f;
-  --slider-thumb: #eae0ce;
+  --slider-track: #413d37;
+  --slider-thumb: #eadec8;
 }
 
 @layer base {
@@ -219,7 +231,7 @@
   }
 
   .dark .card-3d {
-    box-shadow: 4px 4px 0 0 #070707, 5px 5px 0 0 #615a4e;
+    box-shadow: 4px 4px 0 0 rgb(var(--bg-sidebar)), 5px 5px 0 0 var(--shadow-card);
   }
 
   .card-3d-sm {
@@ -228,7 +240,7 @@
   }
 
   .dark .card-3d-sm {
-    box-shadow: 2.5px 2.5px 0 0 #070707, 3.5px 3.5px 0 0 #524c42;
+    box-shadow: 2.5px 2.5px 0 0 rgb(var(--bg-sidebar)), 3.5px 3.5px 0 0 var(--shadow-well);
   }
 
   .card-3d-interactive {
@@ -242,7 +254,7 @@
   }
 
   .dark .card-3d-interactive {
-    box-shadow: 3px 3px 0 0 #070707, 4px 4px 0 0 #615a4e;
+    box-shadow: 3px 3px 0 0 rgb(var(--bg-sidebar)), 4px 4px 0 0 var(--shadow-card);
   }
 
   @media (hover: hover) {
@@ -253,7 +265,7 @@
     }
 
     .dark .card-3d-interactive:hover {
-      box-shadow: 4px 4px 0 0 #070707, 5px 5px 0 0 #8f8675;
+      box-shadow: 4px 4px 0 0 rgb(var(--bg-sidebar)), 5px 5px 0 0 var(--shadow-card-hover);
     }
   }
 
@@ -263,7 +275,7 @@
   }
 
   .dark .table-3d {
-    box-shadow: 4px 4px 0 0 #070707, 5px 5px 0 0 #615a4e;
+    box-shadow: 4px 4px 0 0 rgb(var(--bg-sidebar)), 5px 5px 0 0 var(--shadow-card);
   }
 
   /* Tactile 3D Buttons */

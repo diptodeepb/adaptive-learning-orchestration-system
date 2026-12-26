@@ -77,26 +77,26 @@ export default function Analytics() {
 
   const chartColors = isDark
     ? {
-        grid: '#565046',
-        angleTick: '#E8DFCF',
-        radiusTick: '#9A907E',
-        stroke: '#EAE0CE',
-        fill: '#EAE0CE',
-        fillOpacity: 0.16,
-        tooltipBg: '#0E0E0D',
-        tooltipBorder: '#E8DFCF',
-        tooltipText: '#F2ECE0',
+        grid: '#524D45',
+        angleTick: '#E0D6C4',
+        radiusTick: '#9E9689',
+        stroke: '#DEBC80',
+        fill: '#DEBC80',
+        fillOpacity: 0.18,
+        tooltipBg: '#24221F',
+        tooltipBorder: '#C9BEAA',
+        tooltipText: '#F0EADE',
       }
     : {
-        grid: '#787268',
-        angleTick: '#0E0D0B',
-        radiusTick: '#58534B',
-        stroke: '#0E0D0B',
-        fill: '#0E0D0B',
-        fillOpacity: 0.12,
-        tooltipBg: '#FBF8F1',
-        tooltipBorder: '#1C1917',
-        tooltipText: '#141311',
+        grid: '#A89480',
+        angleTick: '#2A1A13',
+        radiusTick: '#705341',
+        stroke: '#5C3A26',
+        fill: '#8A581A',
+        fillOpacity: 0.14,
+        tooltipBg: '#FDFAF4',
+        tooltipBorder: '#4A2F23',
+        tooltipText: '#2A1A13',
       };
 
   return (
@@ -187,7 +187,7 @@ export default function Analytics() {
                       fontFamily: 'IBM Plex Mono, monospace',
                       fontSize: '12px',
                       color: chartColors.tooltipText,
-                      boxShadow: isDark ? '3px 3px 0 0 #5C5C5C' : '3px 3px 0 0 #1C1917',
+                      boxShadow: isDark ? '3px 3px 0 0 #4A453D' : '3px 3px 0 0 #5C3A26',
                     }}
                   />
                   <Radar
