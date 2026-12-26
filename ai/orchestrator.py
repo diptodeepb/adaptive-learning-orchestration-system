@@ -6,28 +6,59 @@ from ai.llm_gateway import orchestrate_conflict
 
 def deterministic_validator(state: OrchestrationState) -> dict:
     """
-    Validates proposals and uses Mistral Large via the Gateway if there's a conflict.
+    Validates proposals against the configured confidence_threshold and invokes
+    the LLM orchestrator if qualifying proposals disagree.
     """
     proposals = state.get("proposals", [])
     ls = state["learner_state"]
-    
+    settings = state.get("settings", {})
+
+    raw_threshold = settings.get("confidence_threshold", 0.7)
+    try:
+        threshold = max(0.0, min(1.0, float(raw_threshold)))
+    except (TypeError, ValueError):
+        threshold = 0.7
+
     if not proposals:
-        return {"final_action": "NONE", "validation_status": "FAILED_NO_PROPOSALS"}
-    
-    actions = [p.action for p in proposals]
+        return {
+            "final_action": "NONE",
+            "validation_status": "FAILED_NO_PROPOSALS",
+            "filtered_agents": [],
+            "models_used": dict(settings.get("models_used", {})),
+            "models_attempted": {k: list(v) for k, v in settings.get("models_attempted", {}).items()},
+        }
+
+    eligible = [p for p in proposals if p.confidence >= threshold]
+    filtered_agents = [p.agent for p in proposals if p.confidence < threshold]
+
+    if not eligible:
+        return {
+            "final_action": "ASSESS",
+            "validation_status": "BELOW_CONFIDENCE_THRESHOLD",
+            "filtered_agents": filtered_agents,
+            "models_used": dict(settings.get("models_used", {})),
+            "models_attempted": {k: list(v) for k, v in settings.get("models_attempted", {}).items()},
+        }
+
+    actions = [p.action for p in eligible]
     has_disagreement = len(set(actions)) > 1
-    
-    # If there is a disagreement, invoke the heavy-weight orchestrator
+
+    # If qualifying proposals disagree, invoke the LLM orchestrator on eligible ones only
     if has_disagreement:
-        final_action = orchestrate_conflict(ls, proposals, state.get("settings", {}))
-        status = "RESOLVED_BY_ORCHESTRATOR"
+        final_action = orchestrate_conflict(ls, eligible, settings)
+        status = "RESOLVED_FILTERED" if filtered_agents else "RESOLVED_BY_ORCHESTRATOR"
     else:
-        # Otherwise, pick highest confidence proposal
-        best_proposal = max(proposals, key=lambda p: p.confidence)
+        best_proposal = max(eligible, key=lambda p: p.confidence)
         final_action = best_proposal.action
-        status = "PASSED"
-        
-    return {"final_action": final_action, "validation_status": status}
+        status = "PASSED_FILTERED" if filtered_agents else "PASSED"
+
+    return {
+        "final_action": final_action,
+        "validation_status": status,
+        "filtered_agents": filtered_agents,
+        "models_used": dict(settings.get("models_used", {})),
+        "models_attempted": {k: list(v) for k, v in settings.get("models_attempted", {}).items()},
+    }
 
 # --- LangGraph Setup ---
 workflow = StateGraph(OrchestrationState)

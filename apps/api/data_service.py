@@ -1,35 +1,78 @@
+import time
 from packages.schemas.state import LearnerState
 from apps.api.supabase_client import get_supabase_client
 
+SUBJECT_ID_MIN_LENGTH = 2
+DEFAULT_SUBJECT_ID_MAX_LENGTH = 12
+SUBJECT_ID_HARD_CAP = 32
+_MAX_LEN_CACHE_TTL_SECONDS = 300.0
+_MAX_LEN_FALLBACK_TTL_SECONDS = 60.0
+_cached_max_len: int | None = None
+_cached_max_len_expires_at: float = 0.0
 
-def fetch_learner_state(subject_id: str) -> LearnerState:
-    """Fetch a pre-aggregated learner mastery state from Supabase."""
+
+def get_subject_id_max_length() -> int:
+    """Return max(char_length(subject_id)) from Supabase (cached), defaulting to 12."""
+    global _cached_max_len, _cached_max_len_expires_at
+
+    now = time.monotonic()
+    if _cached_max_len is not None and now < _cached_max_len_expires_at:
+        return _cached_max_len
+
     client = get_supabase_client()
     if client is not None:
         try:
-            response = (
-                client.table("learner_states")
-                .select("subject_id, mastery_score, last_question_id")
-                .eq("subject_id", subject_id)
-                .maybe_single()
-                .execute()
-            )
-            row = response.data if response else None
-            if row:
-                mastery_score = float(row["mastery_score"])
-                return LearnerState(
-                    mastery=mastery_score,
-                    uncertainty=round(1.0 - mastery_score, 2),
-                    concept_id=str(row.get("last_question_id") or "unknown"),
-                )
+            response = client.rpc("get_subject_id_max_length").execute()
+            raw_val = response.data if response else None
+            if isinstance(raw_val, list):
+                raw_val = raw_val[0] if raw_val else None
+            if raw_val is not None:
+                parsed = int(raw_val)
+                clamped = max(SUBJECT_ID_MIN_LENGTH, min(parsed, SUBJECT_ID_HARD_CAP))
+                _cached_max_len = clamped
+                _cached_max_len_expires_at = now + _MAX_LEN_CACHE_TTL_SECONDS
+                return clamped
         except Exception as e:
-            print(f"WARNING: Failed to fetch learner state from Supabase: {e}")
+            print(f"WARNING: Failed to fetch max subject_id length from Supabase: {e}")
 
-    # Default state if student not found or Supabase is not initialized
+    # Short negative cache so unmigrated DBs don't incur an extra failing RPC per request
+    _cached_max_len = DEFAULT_SUBJECT_ID_MAX_LENGTH
+    _cached_max_len_expires_at = now + _MAX_LEN_FALLBACK_TTL_SECONDS
+    return DEFAULT_SUBJECT_ID_MAX_LENGTH
+
+
+def fetch_learner_state(subject_id: str) -> LearnerState | None:
+    """Fetch a pre-aggregated learner mastery state from Supabase.
+
+    Returns None when no matching student exists.
+    Raises RuntimeError if Supabase is unconfigured or the query fails.
+    """
+    client = get_supabase_client()
+    if client is None:
+        raise RuntimeError("Supabase client is not configured.")
+
+    try:
+        response = (
+            client.table("learner_states")
+            .select("subject_id, mastery_score, last_question_id")
+            .eq("subject_id", subject_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception as e:
+        print(f"WARNING: Failed to fetch learner state from Supabase: {e}")
+        raise RuntimeError("Database query failed.") from e
+
+    row = response.data if response else None
+    if not row:
+        return None
+
+    mastery_score = max(0.0, min(1.0, float(row["mastery_score"])))
+    concept_id = str(row.get("last_question_id") or "unknown").strip() or "unknown"
     return LearnerState(
-        mastery=0.1,
-        uncertainty=0.9,
-        concept_id="unknown",
+        mastery=mastery_score,
+        uncertainty=round(1.0 - mastery_score, 2),
+        concept_id=concept_id,
     )
 
 

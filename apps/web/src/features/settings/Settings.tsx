@@ -8,49 +8,73 @@ import {
   Database,
   BrainCircuit,
   ShieldAlert,
-  ChevronDown,
+  Lock,
 } from 'lucide-react';
+import ModelSelect from '../../components/ModelSelect';
 
-const VALID_MODELS = [
-  'mistral/open-mistral-nemo',
-  'groq/llama-3.3-70b-versatile',
-  'groq/llama-3.1-8b-instant',
-];
-
-const DEFAULT_CONFIG = {
-  defaultStudentId: 'u63386',
-  model: 'mistral/open-mistral-nemo',
-  tracingEnabled: true,
-  confidenceThreshold: 0.7,
-  maxContextLogs: 50,
-};
+import {
+  DEFAULT_STUDENT_ID,
+  MAX_LOG_ENTRIES,
+  MIN_LOG_ENTRIES,
+  VALID_MODELS,
+  loadSettings,
+  saveSettings,
+  type AlosSettings,
+} from '../../lib/settings';
 
 export default function Settings() {
   const [isSaved, setIsSaved] = useState(false);
-  const [config, setConfig] = useState<typeof DEFAULT_CONFIG>(() => {
-    try {
-      const saved = localStorage.getItem('alo_settings');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (!VALID_MODELS.includes(parsed.model)) {
-          parsed.model = DEFAULT_CONFIG.model;
-        }
-        return { ...DEFAULT_CONFIG, ...parsed };
-      }
-    } catch {
-      // Ignore malformed stored settings
-    }
-    return DEFAULT_CONFIG;
-  });
+  const [config, setConfig] = useState<AlosSettings>(() => loadSettings());
+  const [maxLogsInput, setMaxLogsInput] = useState<string>(() =>
+    String(loadSettings().maxContextLogs)
+  );
+
+  const commitMaxLogs = (raw: string): number => {
+    const parsed = parseInt(raw, 10);
+    const clamped = Number.isFinite(parsed)
+      ? Math.max(MIN_LOG_ENTRIES, Math.min(MAX_LOG_ENTRIES, parsed))
+      : config.maxContextLogs;
+    setMaxLogsInput(String(clamped));
+    return clamped;
+  };
 
   const handleSave = () => {
-    localStorage.setItem('alo_settings', JSON.stringify(config));
+    const clampedLogs = commitMaxLogs(maxLogsInput);
+    const clean = saveSettings({ ...config, maxContextLogs: clampedLogs });
+    setConfig(clean);
+    setMaxLogsInput(String(clean.maxContextLogs));
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 2000);
   };
 
-  const handleChange = (key: string, value: string | boolean | number) => {
-    setConfig((prev) => ({ ...prev, [key]: value }));
+  const handleChange = (key: keyof AlosSettings, value: string | boolean | number) => {
+    if (key === 'defaultStudentId') return; // Locked field
+    setConfig((prev) => {
+      if (key === 'model') {
+        const nextModel = (VALID_MODELS as readonly string[]).includes(String(value))
+          ? String(value)
+          : prev.model;
+        return { ...prev, model: nextModel };
+      }
+      if (key === 'tracingEnabled') {
+        return { ...prev, tracingEnabled: Boolean(value) };
+      }
+      if (key === 'maxContextLogs') {
+        const parsed = Number(value);
+        const clamped = Number.isFinite(parsed)
+          ? Math.max(MIN_LOG_ENTRIES, Math.min(MAX_LOG_ENTRIES, Math.trunc(parsed)))
+          : MIN_LOG_ENTRIES;
+        return { ...prev, maxContextLogs: clamped };
+      }
+      if (key === 'confidenceThreshold') {
+        const parsed = Number(value);
+        const clamped = Number.isFinite(parsed)
+          ? Math.max(0, Math.min(1, Math.round(parsed * 100) / 100))
+          : prev.confidenceThreshold;
+        return { ...prev, confidenceThreshold: clamped };
+      }
+      return prev;
+    });
   };
 
   return (
@@ -119,17 +143,28 @@ export default function Settings() {
               </label>
               <input
                 id="max-log-entries"
-                type="number"
-                min={1}
-                max={1000}
+                type="text"
                 inputMode="numeric"
-                value={config.maxContextLogs}
+                pattern="[0-9]*"
+                maxLength={4}
+                value={maxLogsInput}
                 onChange={(e) => {
-                  const parsed = parseInt(e.target.value, 10);
-                  handleChange('maxContextLogs', Number.isNaN(parsed) ? 0 : Math.max(0, parsed));
+                  const digitsOnly = e.target.value.replace(/[^0-9]/g, '').slice(0, 4);
+                  setMaxLogsInput(digitsOnly);
+                  const parsed = parseInt(digitsOnly, 10);
+                  if (Number.isFinite(parsed) && parsed >= MIN_LOG_ENTRIES && parsed <= MAX_LOG_ENTRIES) {
+                    handleChange('maxContextLogs', parsed);
+                  }
+                }}
+                onBlur={() => {
+                  const clamped = commitMaxLogs(maxLogsInput);
+                  handleChange('maxContextLogs', clamped);
                 }}
                 className="w-full bg-subtle rounded-lg px-3.5 py-2.5 min-h-[42px] text-ink tabular-nums focus:outline-none input-3d"
               />
+              <p className="text-xs text-ink-muted leading-relaxed">
+                Allowed range: {MIN_LOG_ENTRIES}–{MAX_LOG_ENTRIES} entries.
+              </p>
             </div>
           </div>
         </section>
@@ -149,21 +184,11 @@ export default function Settings() {
               >
                 Primary LLM Provider
               </label>
-              <div className="relative w-full min-w-0">
-                <select
-                  id="primary-llm-provider"
-                  value={config.model}
-                  onChange={(e) => handleChange('model', e.target.value)}
-                  className="w-full appearance-none bg-subtle rounded-lg pl-3.5 pr-10 py-2.5 min-h-[42px] focus:outline-none text-ink text-xs sm:text-sm cursor-pointer truncate input-3d"
-                >
-                  <option value="mistral/open-mistral-nemo">Mistral (Open-Nemo) - Primary</option>
-                  <option value="groq/llama-3.3-70b-versatile">Groq (Llama 3.3 70B)</option>
-                  <option value="groq/llama-3.1-8b-instant">Groq (Llama 3.1 8B Instant)</option>
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-ink-muted">
-                  <ChevronDown className="h-4 w-4" />
-                </div>
-              </div>
+              <ModelSelect
+                id="primary-llm-provider"
+                value={config.model}
+                onChange={(nextModel) => handleChange('model', nextModel)}
+              />
             </div>
           </div>
 
@@ -193,13 +218,16 @@ export default function Settings() {
                 <input
                   id="default-subject-id"
                   type="text"
-                  value={config.defaultStudentId}
-                  onChange={(e) => handleChange('defaultStudentId', e.target.value)}
-                  className="w-full bg-subtle rounded-lg pl-10 pr-3.5 py-2.5 min-h-[42px] text-ink focus:outline-none input-3d"
+                  value={DEFAULT_STUDENT_ID}
+                  readOnly
+                  disabled
+                  aria-readonly="true"
+                  className="w-full bg-subtle/70 rounded-lg pl-10 pr-10 py-2.5 min-h-[42px] text-ink-muted cursor-not-allowed select-none opacity-80 input-3d"
                 />
+                <Lock className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />
               </div>
               <p className="text-xs text-ink-muted leading-relaxed">
-                Fallback student ID if a random student cannot be fetched on a new tab.
+                System-locked fallback student ID if a random student cannot be fetched on a new tab.
               </p>
             </div>
 

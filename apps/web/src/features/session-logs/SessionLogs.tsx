@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Database, Fingerprint, Terminal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiUrl } from '../../lib/api';
+import { loadSettings } from '../../lib/settings';
 
 interface LogEntry {
   time: string;
@@ -25,6 +26,7 @@ const SessionLogs: React.FC = () => {
     Boolean(sessionStorage.getItem('active_session_token'))
   );
   const [sessionId, setSessionId] = useState(sessionStorage.getItem('active_session_id') || 'SYS-IDLE');
+  const [maxLogEntries, setMaxLogEntries] = useState<number>(() => loadSettings().maxContextLogs);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -32,6 +34,8 @@ const SessionLogs: React.FC = () => {
 
   const fetchLogs = useCallback(async () => {
     const token = sessionStorage.getItem('active_session_token');
+    const limit = loadSettings().maxContextLogs;
+    setMaxLogEntries(limit);
     if (!token) {
       setLogs([idleLog]);
       setLoading(false);
@@ -39,7 +43,7 @@ const SessionLogs: React.FC = () => {
     }
 
     try {
-      const res = await fetch(apiUrl('/api/v1/logs'), {
+      const res = await fetch(apiUrl(`/api/v1/logs?limit=${encodeURIComponent(String(limit))}`), {
         headers: { 'X-Session-Token': token },
       });
       if (res.ok) {
@@ -57,9 +61,11 @@ const SessionLogs: React.FC = () => {
     let active = true;
     const syncLogs = async () => {
       const token = sessionStorage.getItem('active_session_token');
+      const limit = loadSettings().maxContextLogs;
+      if (active) setMaxLogEntries(limit);
       if (!token) return;
       try {
-        const res = await fetch(apiUrl('/api/v1/logs'), {
+        const res = await fetch(apiUrl(`/api/v1/logs?limit=${encodeURIComponent(String(limit))}`), {
           headers: { 'X-Session-Token': token },
         });
         if (res.ok && active) {
@@ -82,12 +88,21 @@ const SessionLogs: React.FC = () => {
       fetchLogs();
     };
 
+    const handleSettingsUpdate = () => {
+      setCurrentPage(1);
+      fetchLogs();
+    };
+
     window.addEventListener('sessionUpdate', handleSessionUpdate);
+    window.addEventListener('settingsUpdate', handleSettingsUpdate);
+    window.addEventListener('storage', handleSettingsUpdate);
     const interval = setInterval(fetchLogs, 3000);
 
     return () => {
       active = false;
       window.removeEventListener('sessionUpdate', handleSessionUpdate);
+      window.removeEventListener('settingsUpdate', handleSettingsUpdate);
+      window.removeEventListener('storage', handleSettingsUpdate);
       clearInterval(interval);
     };
   }, [fetchLogs, idleLog]);
@@ -240,6 +255,7 @@ const SessionLogs: React.FC = () => {
               Showing <span className="font-semibold text-ink">{startIndex + 1}</span> to{' '}
               <span className="font-semibold text-ink">{Math.min(startIndex + itemsPerPage, logs.length)}</span> of{' '}
               <span className="font-semibold text-ink">{logs.length}</span> entries
+              <span className="text-ink-muted ml-2">(Cap: {maxLogEntries})</span>
             </div>
 
             <div className="flex items-center gap-2">

@@ -1,5 +1,9 @@
 <div align="center">
-  <img src="apps/web/public/logo.svg" alt="ALOS Logo" width="96" height="96" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/logo.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="apps/web/public/logo-light.svg" />
+    <img src="apps/web/public/logo-light.svg" alt="ALOS Logo" width="96" height="96" />
+  </picture>
   <h1>ALOS: Adaptive Learning Orchestration System</h1>
   <p>
     An intelligent, multi-agent platform designed to orchestrate pedagogical interventions based on learner mastery and system uncertainty, utilizing the EDNet dataset.
@@ -15,8 +19,8 @@
 
 - **Backend**: [FastAPI](https://fastapi.tiangolo.com/) & [LangGraph](https://python.langchain.com/v0.1/docs/langgraph/) (stateful multi-agent workflows), served via Vercel Python Functions in production (`api/index.py`).
 - **Database**: [Supabase](https://supabase.com/) (Postgres) storing pre-aggregated learner states (`learner_states`) and token-scoped orchestration logs (`session_logs`) with Row Level Security locked down to `service_role`.
-- **LLM Gateway**: `litellm` with **Mistral (`open-mistral-nemo`) as primary**, automatically falling back to Groq (`llama-3.3-70b-versatile` → `llama-3.1-8b-instant`) for both pedagogical reasoning and conflict resolution when rate-limited or unavailable.
-- **Frontend**: React (SPA), Vite, and [Tailwind CSS v3](https://tailwindcss.com/) with a tactile 3D monochrome UI (cream light mode with ink outlines and all-black dark mode with warm cream accents), `IBM Plex Sans`/`Mono` typography, persistent theme toggle, responsive mobile views, and `/api` proxying for same-origin requests.
+- **LLM Gateway**: `litellm` supporting **Mistral (`open-mistral-nemo` — Default)** and **Groq (`openai/gpt-oss-120b` — Capable, `openai/gpt-oss-20b` — Fast)** with automatic full 3-model fallback starting from whichever model is selected, falling back safely to deterministic heuristics only if all providers fail. Every model attempted and used is reported transparently in logs and the UI.
+- **Frontend**: React (SPA), Vite, and [Tailwind CSS v3](https://tailwindcss.com/) with a tactile 3D research UI — **light mode by default** (warm cream paper with coffee brown elements and deep ink-like editorial accents) and a warm charcoal-graphite dark mode with muted editorial accents — persisted via `localStorage` (`alo_theme`). Features `IBM Plex Sans`/`Mono` typography, syntax-highlighted JSON state, a custom accessible React model picker (`ModelSelect`), responsive mobile views, and `/api` proxying for same-origin requests.
 - **Data Pipeline**: Standalone Hugging Face → Supabase ingestion script (`scripts/dataset/ingest_to_supabase.py`) supporting both pre-aggregated repos and direct `mgor/EDNet` streaming.
 
 ## 🧠 System Architecture
@@ -31,11 +35,11 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
 
 - `api/index.py` - Vercel serverless entrypoint exposing the FastAPI app from the repo root.
 - `apps/api/` - FastAPI routes (`main.py`), Supabase client (`supabase_client.py`), data service (`data_service.py`), and lean runtime `requirements.txt`.
-- `apps/web/` - React + Vite dashboard with relative `/api/v1/...` requests (`src/lib/api.ts`) and Vite dev proxy (`vite.config.ts`).
-- `ai/` - LangGraph orchestrator, agents, and `litellm` gateway.
-- `packages/schemas/` - Shared Pydantic/TypedDict state schemas.
+- `apps/web/` - React + Vite dashboard with relative `/api/v1/...` requests (`src/lib/api.ts`), validated shared settings (`src/lib/settings.ts`), custom model select (`src/components/ModelSelect.tsx`), theme-aware logos (`public/logo-light.svg`, `public/logo.svg`), and Vite dev proxy (`vite.config.ts`).
+- `ai/` - LangGraph orchestrator, agents, and `litellm` gateway with 3-model fallback tracking and prompt-injection delimiters.
+- `packages/schemas/` - Shared Pydantic/TypedDict state schemas with strict value and pattern bounds.
 - `scripts/dataset/` - One-time Hugging Face → Supabase ingestion script (`ingest_to_supabase.py`) and isolated `requirements.txt`.
-- `supabase/migrations/` - SQL schema, RLS policies, `service_role` grants, and RPC functions (`20261225000000_init_alos.sql`).
+- `supabase/migrations/` - SQL schema, RLS policies, `service_role` grants, and RPC functions (`20261225000000_init_alos.sql`, `20261226000000_subject_id_constraints.sql`).
 - `vercel.json` - Single-project Vercel monorepo config (frontend build, API rewrites, `excludeFiles`, and `bom1` region).
 
 ## 🛠️ Prerequisites
@@ -91,11 +95,9 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
    > **Security note:** Use the Supabase **Secret key** (`sb_secret_...`, or legacy `service_role` key) only in `apps/api/.env` and Vercel server environment variables. Never expose it in `apps/web` or any `VITE_` variable. Keep legacy Supabase JWT keys disabled on new projects.
 
 5. **Initialize Supabase schema**:
-   Open **Supabase Dashboard → SQL Editor**, paste and run [supabase/migrations/20261225000000_init_alos.sql](supabase/migrations/20261225000000_init_alos.sql).
-   This creates:
-   - `public.learner_states` and `public.session_logs` (with `session_token_hash` index)
-   - RLS enabled + explicit `service_role`-only table/sequence grants
-   - `get_random_learner_id()` and `get_analytics_summary()` SQL RPCs (bypasses the 1,000-row Data API cap)
+   Open **Supabase Dashboard → SQL Editor**, paste and run both migrations in order:
+   - [supabase/migrations/20261225000000_init_alos.sql](supabase/migrations/20261225000000_init_alos.sql) — creates `public.learner_states` and `public.session_logs` (with `session_token_hash` index), enables RLS with `service_role`-only grants, and adds `get_random_learner_id()` and `get_analytics_summary()` SQL RPCs.
+   - [supabase/migrations/20261226000000_subject_id_constraints.sql](supabase/migrations/20261226000000_subject_id_constraints.sql) — adds `get_subject_id_max_length()` so Student ID validation dynamically matches `max(char_length(subject_id))` in your database *(defaults safely to `2–12` lowercase alphanumeric chars until applied; run `NOTIFY pgrst, 'reload schema';` if PostgREST reports `PGRST202` right after running it)*.
 
 6. **Ingest EDNet learner states from Hugging Face into Supabase**:
    ```bash
@@ -146,10 +148,11 @@ The repository is configured via `vercel.json` and `api/index.py` to deploy both
 
 ## 🧩 Key Features
 
-- **Real-Time Orchestration**: Watch agents propose and negotiate interventions live on the Diagnostics Dashboard. Each new tab automatically selects a randomized EDNet student from Supabase via `get_random_learner_id()` (scoped to `sessionStorage`, falling back to the configured *Default Subject ID* if unreachable).
+- **Real-Time Orchestration & Telemetry**: Watch agents propose and negotiate interventions live on the Diagnostics Dashboard with syntax-highlighted JSON state, a labeled `Randomize` button (`get_random_learner_id()`), agent proposal threshold filtering badges, and a responsive **Execution Details** grid displaying the actual model(s) used per step, full fallback chain when failover occurs, active confidence threshold, verbose logging state, log cap, and filtered agents.
+- **Strict Input Validation & Hardened API**: Student IDs are restricted to lowercase alphanumeric characters bounded dynamically by `get_subject_id_max_length()` (fallback `2–12`). Unknown IDs return explicit `404` errors with **zero** fabricated records or false session logs. `POST /api/v1/decisions` re-verifies `X-Subject-Id` against Supabase, allowlists models, validates all settings headers, separates LLM system instructions from delimited data payloads, and sets standard security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`).
 - **EDNet Analytics**: Global accuracy, learner level breakdown, and a theme-aware, mobile-responsive radar chart aggregated directly in Postgres via SQL RPC.
-- **Per-Tab Isolated Session Logs**: Each browser tab gets a fresh `SYS-IDLE` ready state (`System ready. Waiting for student evaluation.`), then mints a 6-char display ID (`ALO-SES-XXXXXX`) paired with a 128-bit secret token stored in `sessionStorage`. Supabase stores only the SHA-256 hash (`session_token_hash`). Logs render as a data table on desktop and stacked cards on mobile; refreshing keeps the same session, and opening a new tab starts a completely isolated session.
-- **Dynamic Configuration**: Adjust LLM routing, confidence thresholds, fallback student ID, and tracing preferences in a mobile-responsive Settings panel.
+- **Per-Tab Isolated Session Logs**: Each browser tab gets a fresh `SYS-IDLE` ready state (`System ready. Waiting for student evaluation.`), then mints a 6-char display ID (`ALO-SES-XXXXXX`) paired with a 128-bit secret token stored in `sessionStorage`. Supabase stores only the SHA-256 hash (`session_token_hash`). Queries respect the configured log display cap (`?limit=1..1000`), logs render as a data table on desktop and stacked cards on mobile, refreshing keeps the same session, and opening a new tab starts a completely isolated session.
+- **Real Dynamic Configuration**: Every setting is enforced end-to-end and reported in logs and telemetry — custom accessible model selector (`Default`, `Capable`, `Fast`), active `confidenceThreshold` filtering in the LangGraph validator, real `verbose` vs concise logging toggle, editable `maxContextLogs` (`1–1000`), and a locked **Default Subject ID** (`u63386`) protected from `localStorage` tampering.
 
 ---
 

@@ -4,13 +4,21 @@ import os
 import re
 import secrets
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 import uvicorn
 
 SESSION_ID_PATTERN = re.compile(r"^ALO-SES-[A-F0-9]{6}$")
 SESSION_TOKEN_PATTERN = re.compile(r"^[a-f0-9]{32}$")
+SUBJECT_ID_CHARS_PATTERN = re.compile(r"^[a-z0-9]+$")
+ALLOWED_LLM_MODELS = frozenset(
+    {
+        "mistral/open-mistral-nemo",
+        "groq/openai/gpt-oss-120b",
+        "groq/openai/gpt-oss-20b",
+    }
+)
 
 
 def hash_session_token(token: str) -> str:
@@ -23,10 +31,13 @@ load_dotenv(dotenv_path)
 from packages.schemas.state import LearnerState
 from ai.orchestrator import orchestrator_app
 from apps.api.data_service import (
+    SUBJECT_ID_HARD_CAP,
+    SUBJECT_ID_MIN_LENGTH,
     fetch_learner_state,
     fetch_session_logs,
     get_analytics_summary,
     get_random_subject_id,
+    get_subject_id_max_length,
     insert_session_logs,
 )
 from apps.api.supabase_client import is_supabase_configured
@@ -43,6 +54,56 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+
+def validate_subject_id(raw_id: str | None) -> str:
+    """Strictly validate Student ID against lowercase alphanumeric allowlist and DB max length."""
+    max_len = get_subject_id_max_length()
+    if not raw_id or not isinstance(raw_id, str):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Student ID is required ({SUBJECT_ID_MIN_LENGTH}–{max_len} lowercase alphanumeric characters).",
+        )
+    if (
+        len(raw_id) < SUBJECT_ID_MIN_LENGTH
+        or len(raw_id) > max_len
+        or not SUBJECT_ID_CHARS_PATTERN.fullmatch(raw_id)
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Invalid Student ID format. Must be {SUBJECT_ID_MIN_LENGTH}–{max_len} "
+                "lowercase alphanumeric characters (a-z, 0-9)."
+            ),
+        )
+    return raw_id
+
+
+def resolve_verified_learner_state(subject_id: str) -> LearnerState:
+    """Validate subject_id and return its authoritative Supabase record, or raise 400/404/503."""
+    clean_id = validate_subject_id(subject_id)
+    try:
+        state = fetch_learner_state(clean_id)
+    except RuntimeError:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to verify Student ID right now because the database is unavailable.",
+        )
+    if state is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Student ID '{clean_id}' was not found in the dataset.",
+        )
+    return state
 
 
 def make_log(
@@ -87,14 +148,77 @@ def health_check():
     }
 
 
+def parse_confidence_threshold(raw_value: str | None) -> float:
+    if raw_value is None or not raw_value.strip():
+        return 0.7
+    try:
+        parsed = float(raw_value.strip())
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid X-Confidence-Threshold header. Must be a number between 0.0 and 1.0.",
+        )
+    if parsed < 0.0 or parsed > 1.0:
+        raise HTTPException(
+            status_code=400,
+            detail="X-Confidence-Threshold must be between 0.0 and 1.0.",
+        )
+    return round(parsed, 2)
+
+
+def parse_verbose_logging(raw_value: str | None) -> bool:
+    if raw_value is None or not raw_value.strip():
+        return True
+    normalized = raw_value.strip().lower()
+    if normalized in ("true", "1"):
+        return True
+    if normalized in ("false", "0"):
+        return False
+    raise HTTPException(
+        status_code=400,
+        detail="Invalid X-Verbose-Logging header. Must be 'true' or 'false'.",
+    )
+
+
+def parse_max_log_entries(raw_value: str | None) -> int:
+    if raw_value is None or not raw_value.strip():
+        return 50
+    try:
+        parsed = int(raw_value.strip())
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid X-Max-Log-Entries header. Must be an integer between 1 and 1000.",
+        )
+    if parsed < 1 or parsed > 1000:
+        raise HTTPException(
+            status_code=400,
+            detail="X-Max-Log-Entries must be between 1 and 1000.",
+        )
+    return parsed
+
+
 @app.get("/api/v1/logs")
-def get_logs(x_session_token: str | None = Header(default=None)):
+def get_logs(
+    x_session_token: str | None = Header(default=None),
+    limit: int = Query(default=50, ge=1, le=1000),
+):
     if not x_session_token:
         raise HTTPException(status_code=401, detail="Missing X-Session-Token header")
     token = x_session_token.strip().lower()
     if not SESSION_TOKEN_PATTERN.fullmatch(token):
         return []
-    return fetch_session_logs(session_token_hash=hash_session_token(token))
+    return fetch_session_logs(session_token_hash=hash_session_token(token), limit=limit)
+
+
+@app.get("/api/v1/learner/constraints")
+def get_learner_constraints():
+    max_len = get_subject_id_max_length()
+    return {
+        "min_length": SUBJECT_ID_MIN_LENGTH,
+        "max_length": max_len,
+        "pattern": f"^[a-z0-9]{{{SUBJECT_ID_MIN_LENGTH},{max_len}}}$",
+    }
 
 
 @app.get("/api/v1/learner/random")
@@ -103,8 +227,10 @@ def get_random_learner():
 
 
 @app.get("/api/v1/learner/{subject_id}/state")
-def get_learner_state(subject_id: str):
-    state = fetch_learner_state(subject_id)
+def get_learner_state(
+    subject_id: str = Path(..., min_length=1, max_length=SUBJECT_ID_HARD_CAP),
+):
+    state = resolve_verified_learner_state(subject_id)
     return state.model_dump()
 
 
@@ -184,11 +310,40 @@ def get_analytics():
 
 @app.post("/api/v1/decisions")
 def orchestrate_decision(
-    learner_state: LearnerState,
+    learner_state: LearnerState | None = None,
+    x_subject_id: str | None = Header(default=None),
     x_llm_model: str = Header(default="mistral/open-mistral-nemo"),
+    x_confidence_threshold: str | None = Header(default=None),
+    x_verbose_logging: str | None = Header(default=None),
+    x_max_log_entries: str | None = Header(default=None),
     x_session_id: str | None = Header(default=None),
     x_session_token: str | None = Header(default=None),
 ):
+    # Strictly validate all settings headers against server allowlists / bounds
+    model_name = x_llm_model.strip()
+    if model_name not in ALLOWED_LLM_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported LLM model selection.",
+        )
+
+    confidence_threshold = parse_confidence_threshold(x_confidence_threshold)
+    verbose_logging = parse_verbose_logging(x_verbose_logging)
+    max_context_logs = parse_max_log_entries(x_max_log_entries)
+
+    settings_applied = {
+        "model": model_name,
+        "confidence_threshold": confidence_threshold,
+        "verbose_logging": verbose_logging,
+        "max_context_logs": max_context_logs,
+    }
+
+    # Always verify Student ID against Supabase and use the authoritative DB record
+    # so invalid/spoofed IDs cannot generate false records or false session logs.
+    verified_subject_id = validate_subject_id(x_subject_id)
+    verified_state = resolve_verified_learner_state(verified_subject_id)
+    _ = learner_state  # Never trust client-supplied mastery/uncertainty/concept_id
+
     candidate_token = x_session_token.strip().lower() if x_session_token else ""
     is_new_session = not SESSION_TOKEN_PATTERN.fullmatch(candidate_token)
     if not is_new_session:
@@ -218,51 +373,103 @@ def orchestrate_decision(
         )
 
     initial_state = {
-        "learner_state": learner_state,
+        "learner_state": verified_state,
         "proposals": [],
         "final_action": "",
         "validation_status": "",
-        "settings": {"model": x_llm_model},
+        "settings": {
+            "model": model_name,
+            "confidence_threshold": confidence_threshold,
+            "models_used": {},
+            "models_attempted": {},
+        },
+        "filtered_agents": [],
+        "models_used": {},
+        "models_attempted": {},
     }
 
+    verbose_note = (
+        "verbose=ON" if verbose_logging else "verbose=OFF (per-agent events omitted)"
+    )
     log_batch.append(
         make_log(
             "SYSTEM",
             "info",
-            f"Received student profile for evaluation (Mastery: {learner_state.mastery:.2f}, Node: {learner_state.concept_id}).",
+            (
+                f"Evaluating verified student {verified_subject_id} "
+                f"(Mastery: {verified_state.mastery:.2f}, Node: {verified_state.concept_id}) | "
+                f"Config: model={model_name}, threshold={confidence_threshold:.2f}, "
+                f"log_cap={max_context_logs}, {verbose_note}."
+            ),
             session_id,
             token_hash,
         )
     )
-    log_batch.append(
-        make_log(
-            "ROUTER",
-            "default",
-            f"Initializing agent workflow. LLM inference engine set to: {x_llm_model}",
-            session_id,
-            token_hash,
+    if verbose_logging:
+        log_batch.append(
+            make_log(
+                "ROUTER",
+                "default",
+                (
+                    f"Initializing agent workflow. Primary LLM: {model_name} | "
+                    f"Confidence threshold: {confidence_threshold:.2f} | "
+                    f"Log display cap: {max_context_logs}."
+                ),
+                session_id,
+                token_hash,
+            )
         )
-    )
 
     try:
         result = orchestrator_app.invoke(initial_state)
+        filtered_agents: list[str] = list(result.get("filtered_agents", []))
+        models_used: dict[str, str] = dict(result.get("models_used", {}))
+        models_attempted: dict[str, list[str]] = {
+            k: list(v) for k, v in result.get("models_attempted", {}).items()
+        }
 
-        for p in result["proposals"]:
-            log_batch.append(
-                make_log(
-                    f"AGENT ({p.agent.upper()})",
-                    "primary",
-                    f"Proposed intervention: {p.action} (Confidence: {p.confidence:.2f}). Reason: {p.reasoning}",
-                    session_id,
-                    token_hash,
+        if verbose_logging:
+            for p in result["proposals"]:
+                gate = (
+                    f"FILTERED < {confidence_threshold:.2f}"
+                    if p.agent in filtered_agents
+                    else f"QUALIFIED >= {confidence_threshold:.2f}"
                 )
-            )
+                log_batch.append(
+                    make_log(
+                        f"AGENT ({p.agent.upper()})",
+                        "primary",
+                        f"Proposed intervention: {p.action} (Confidence: {p.confidence:.2f}, {gate}). Reason: {p.reasoning}",
+                        session_id,
+                        token_hash,
+                    )
+                )
 
+        filter_summary = (
+            f" Filtered below {confidence_threshold:.2f}: {', '.join(filtered_agents)}."
+            if filtered_agents
+            else ""
+        )
+        models_summary = (
+            f" Models used: {', '.join(f'{k}={v}' for k, v in models_used.items())}."
+            if models_used
+            else ""
+        )
+        fallback_notes = [
+            f"{step}: {' -> '.join(chain)}"
+            for step, chain in models_attempted.items()
+            if len(chain) > 1 or (models_used.get(step) and models_used.get(step) != model_name)
+        ]
+        fallback_summary = (
+            f" Fallback path ({'; '.join(fallback_notes)})."
+            if fallback_notes
+            else ""
+        )
         log_batch.append(
             make_log(
                 "ORCHESTRATOR",
                 "default",
-                f"Analyzed agent proposals. Final consensus reached: {result['final_action']}",
+                f"Final consensus reached: {result['final_action']}.{filter_summary}{models_summary}{fallback_summary}",
                 session_id,
                 token_hash,
             )
@@ -270,44 +477,54 @@ def orchestrate_decision(
         log_batch.append(
             make_log(
                 "VALIDATION",
-                "success",
-                f"Intervention successfully validated and committed (Status: {result['validation_status']}).",
+                "success" if not filtered_agents and result["validation_status"] != "BELOW_CONFIDENCE_THRESHOLD" else "info",
+                f"Intervention validated and committed (Status: {result['validation_status']}, Threshold: {confidence_threshold:.2f}).",
                 session_id,
                 token_hash,
             )
         )
-        log_batch.append(
-            make_log(
-                "DIAGNOSTICS",
-                "info",
-                "Student knowledge graph updated with recent interaction metrics.",
-                session_id,
-                token_hash,
+        if verbose_logging:
+            log_batch.append(
+                make_log(
+                    "DIAGNOSTICS",
+                    "info",
+                    "Student knowledge graph updated with recent interaction metrics.",
+                    session_id,
+                    token_hash,
+                )
             )
-        )
 
         insert_session_logs(log_batch)
 
         return {
-            "learner_state": learner_state.model_dump(),
+            "subject_id": verified_subject_id,
+            "learner_state": verified_state.model_dump(),
             "proposals": [p.model_dump() for p in result["proposals"]],
             "decision": result["final_action"],
             "validation_status": result["validation_status"],
+            "filtered_agents": filtered_agents,
+            "models_used": models_used,
+            "models_attempted": models_attempted,
+            "settings_applied": settings_applied,
             "session_id": session_id,
             "session_token": session_token,
         }
     except Exception as e:
+        print(f"ERROR: Orchestrator failed for {verified_subject_id}: {e}")
         log_batch.append(
             make_log(
                 "ERROR",
                 "warning",
-                f"Failed to orchestrate decision: {str(e)}",
+                "Failed to orchestrate decision due to an internal pipeline error.",
                 session_id,
                 token_hash,
             )
         )
         insert_session_logs(log_batch)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(
+            status_code=500,
+            detail="Orchestrator pipeline encountered an internal error.",
+        )
 
 
 if __name__ == "__main__":
