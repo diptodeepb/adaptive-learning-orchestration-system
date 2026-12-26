@@ -7,21 +7,21 @@ export const MODEL_OPTIONS = [
     label: 'Mistral · Open-Nemo',
     provider: 'Mistral',
     badge: 'Default',
-    description: 'Balanced reasoning & structured JSON output',
+    description: 'Structured JSON output via Mistral',
   },
   {
     value: 'groq/openai/gpt-oss-120b',
     label: 'Groq · GPT-OSS 120B',
     provider: 'Groq',
     badge: 'Capable',
-    description: 'High-capacity open-weight model via Groq LPU',
+    description: '120B open-weight model on Groq',
   },
   {
     value: 'groq/openai/gpt-oss-20b',
     label: 'Groq · GPT-OSS 20B',
     provider: 'Groq',
     badge: 'Fast',
-    description: 'Low-latency open-weight model via Groq LPU',
+    description: '20B open-weight model on Groq',
   },
 ] as const;
 

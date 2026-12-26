@@ -111,27 +111,27 @@ export default function Analytics() {
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {subjectMastery.map((item: any, idx: number) => (
             <div
               key={idx}
-              className="bg-surface p-4 sm:p-5 rounded-xl card-3d-interactive font-mono flex flex-col justify-between min-w-0"
+              className="bg-surface p-3 sm:p-5 rounded-xl card-3d-interactive font-mono flex flex-col justify-between min-w-0"
             >
-              <div className="mb-4">
-                <div className="text-[11px] uppercase tracking-wider text-ink-muted mb-1.5 font-medium break-words">
+              <div className="mb-2.5 sm:mb-4">
+                <div className="text-[10px] sm:text-[11px] uppercase tracking-wider text-ink-muted mb-1 sm:mb-1.5 font-medium leading-snug break-words">
                   {item.subject}
                 </div>
-                <div className="text-xl font-semibold text-ink tabular-nums break-words">
+                <div className="text-base sm:text-xl font-semibold text-ink tabular-nums leading-tight break-words">
                   {item.level}
                 </div>
               </div>
-              <div className="w-full bg-subtle border border-line-strong/70 rounded-sm h-2 mb-2.5 overflow-hidden">
+              <div className="w-full bg-subtle border border-line-strong/70 rounded-sm h-2 mb-2 sm:mb-2.5 overflow-hidden">
                 <div
                   className="bg-accent h-full rounded-sm transition-all duration-500"
                   style={{ width: item.accuracy }}
                 />
               </div>
-              <div className="flex flex-wrap justify-between gap-2 text-[11px] text-ink-secondary uppercase tracking-wide tabular-nums font-medium">
+              <div className="flex flex-wrap justify-between gap-1 sm:gap-2 text-[10px] sm:text-[11px] text-ink-secondary uppercase tracking-wide tabular-nums font-medium">
                 <span>Acc: {item.accuracy}</span>
                 <span>Vol: {item.quizzes || item.chapters}</span>
               </div>
@@ -207,7 +207,7 @@ export default function Analytics() {
           {/* Raw Metrics List */}
           <div className="flex flex-col gap-3 font-mono min-w-0">
             <div className="bg-code rounded-xl p-4 card-3d-sm text-code-ink text-xs leading-relaxed">
-              &gt; Aggregated EDNet student stats from Supabase.
+              Aggregated EDNet learner stats from Postgres (Supabase).
             </div>
 
             {questionProficiency.map((item: any, idx: number) => (

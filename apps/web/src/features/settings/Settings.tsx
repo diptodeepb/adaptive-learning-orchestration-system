@@ -84,10 +84,10 @@ export default function Settings() {
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-mono font-semibold tracking-tight text-ink flex items-center gap-2.5 sm:gap-3">
             <SettingsIcon className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-accent shrink-0" />
-            <span className="break-words">System Configuration</span>
+            <span className="break-words">Settings</span>
           </h1>
           <p className="text-ink-secondary mt-2 font-mono text-xs sm:text-sm leading-relaxed">
-            Configure orchestration settings, LLM routing, and system logging.
+            LLM routing, logging, and validator thresholds.
           </p>
         </div>
 
@@ -96,7 +96,7 @@ export default function Settings() {
           className="w-full sm:w-auto justify-center bg-accent hover:bg-accent-hover text-accent-fg py-2.5 px-5 rounded-lg font-medium btn-3d-primary flex items-center gap-2 text-sm min-h-[42px] shrink-0"
         >
           {isSaved ? <Check className="w-4 h-4 shrink-0" /> : <Save className="w-4 h-4 shrink-0" />}
-          <span>{isSaved ? 'Saved!' : 'Save Configuration'}</span>
+          <span>{isSaved ? 'Saved' : 'Save Changes'}</span>
         </button>
       </div>
 
@@ -119,7 +119,7 @@ export default function Settings() {
                   Enable Verbose Logging
                 </label>
                 <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
-                  Capture detailed per-agent events during each orchestration run.
+                  Record per-agent proposals and routing steps per run.
                 </p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer shrink-0">
@@ -139,7 +139,7 @@ export default function Settings() {
                 htmlFor="max-log-entries"
                 className="text-ink font-medium block"
               >
-                Max Log Entries in Memory
+                Max Log Entries per Session
               </label>
               <input
                 id="max-log-entries"
@@ -163,7 +163,7 @@ export default function Settings() {
                 className="w-full bg-subtle rounded-lg px-3.5 py-2.5 min-h-[42px] text-ink tabular-nums focus:outline-none input-3d"
               />
               <p className="text-xs text-ink-muted leading-relaxed">
-                Allowed range: {MIN_LOG_ENTRIES}–{MAX_LOG_ENTRIES} entries.
+                Supabase query limit: {MIN_LOG_ENTRIES}–{MAX_LOG_ENTRIES} entries.
               </p>
             </div>
           </div>
@@ -174,8 +174,8 @@ export default function Settings() {
           <div className="space-y-5">
             <h2 className="text-xs font-mono font-semibold text-ink-secondary uppercase tracking-[0.12em] flex items-center gap-2 border-b border-line pb-3">
               <BrainCircuit className="w-4 h-4 text-mauve shrink-0" />
-              Inference Routing
-            </h2>
+            Inference Routing
+          </h2>
 
             <div className="space-y-2 font-mono text-sm">
               <label
@@ -194,7 +194,7 @@ export default function Settings() {
 
           <div className="bg-brass-soft text-brass p-3.5 rounded-lg card-3d-sm flex items-start gap-3 text-xs font-mono leading-relaxed">
             <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span>Make sure the selected provider&apos;s API key is configured on the backend.</span>
+            <span>Requires the matching provider API key in the backend environment.</span>
           </div>
         </section>
 
@@ -227,7 +227,7 @@ export default function Settings() {
                 <Lock className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />
               </div>
               <p className="text-xs text-ink-muted leading-relaxed">
-                System-locked fallback student ID if a random student cannot be fetched on a new tab.
+                Read-only fallback ID if random learner lookup fails.
               </p>
             </div>
 
@@ -261,7 +261,7 @@ export default function Settings() {
                 </div>
               </div>
               <p className="text-xs text-ink-muted leading-relaxed">
-                The minimum confidence score an agent needs for its proposal to be considered.
+                Minimum proposal confidence required by the validator.
               </p>
             </div>
           </div>

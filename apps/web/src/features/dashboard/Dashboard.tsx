@@ -367,7 +367,7 @@ export default function Dashboard() {
             <span className="break-words">Orchestration Diagnostics</span>
           </h1>
           <p className="text-ink-secondary mt-2 font-mono text-xs sm:text-sm leading-relaxed">
-            Evaluate the multi-agent pipeline on EDNet student records.
+            Multi-agent orchestration over EDNet learner states.
           </p>
         </div>
 
@@ -542,7 +542,7 @@ export default function Dashboard() {
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-ink-muted py-12 sm:py-14 text-center px-4">
               <Code className="w-10 h-10 mb-3 opacity-40" strokeWidth={1.5} />
-              <p className="text-sm font-mono">No run yet. Click Run Orchestrator to see agent outputs.</p>
+              <p className="text-sm font-mono">Click Run Orchestrator to evaluate this student.</p>
             </div>
           )}
         </div>

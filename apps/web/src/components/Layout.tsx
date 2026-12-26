@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Brain, LayoutDashboard, Settings, Activity, FileCode2, Fingerprint, Menu, X } from 'lucide-react';
+import { Brain, LayoutDashboard, Settings, Activity, FileCode2, Fingerprint, Menu, X, ChevronRight } from 'lucide-react';
 import { Link, useLocation, Outlet } from 'react-router-dom';
 import ThemeToggle from './ThemeToggle';
 
@@ -44,6 +44,15 @@ export default function Layout() {
     return () => window.removeEventListener('sessionUpdate', updateSessionId);
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   const tabs = [
     { id: 'dashboard', path: '/dashboard', icon: <LayoutDashboard size={18} strokeWidth={1.85} />, label: 'Dashboard' },
     { id: 'analytics', path: '/analytics', icon: <Activity size={18} strokeWidth={1.85} />, label: 'Analytics' },
@@ -55,32 +64,39 @@ export default function Layout() {
     <div className="flex h-[100dvh] bg-transparent text-ink overflow-hidden">
 
       {/* Mobile Overlay */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-40 md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
+      <div
+        className={`fixed inset-0 bg-black/45 backdrop-blur-[2px] z-40 md:hidden transition-opacity duration-200 ${
+          mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={() => setMobileMenuOpen(false)}
+        aria-hidden={!mobileMenuOpen}
+      />
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[min(17rem,85vw)] md:w-60 lg:w-64 md:relative flex flex-col bg-sidebar border-r border-line-strong/70 shadow-rail text-ink transition-transform duration-200 ease-out transform md:translate-x-0 shrink-0 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-2.5 left-2.5 z-50 w-[min(17.5rem,calc(100vw-2.5rem))] rounded-2xl border border-[var(--edge-card)] shadow-[4px_4px_0_0_var(--shadow-card)] dark:shadow-[4px_4px_0_0_rgb(var(--bg-sidebar)),5px_5px_0_0_var(--shadow-card)] overflow-hidden md:inset-auto md:relative md:w-60 lg:w-64 md:m-3.5 md:mr-0 md:h-[calc(100dvh-1.75rem)] flex flex-col bg-sidebar text-ink transition-transform duration-200 ease-out transform md:translate-x-0 shrink-0 ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-[calc(100%+1.5rem)]'
         }`}
       >
-        <div className="px-5 py-5 flex items-center justify-between md:justify-start gap-3 border-b border-line">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-accent text-accent-fg rounded-lg flex items-center justify-center flex-shrink-0 card-3d-sm">
-              <Brain size={21} />
+        <div className="px-4 py-4 md:px-5 md:py-5 flex items-center justify-between md:justify-start gap-3 border-b border-line/80 bg-surface/45">
+          <Link
+            to="/dashboard"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center gap-3 min-w-0 group"
+          >
+            <div className="w-9 h-9 md:w-10 md:h-10 bg-accent text-accent-fg rounded-xl flex items-center justify-center flex-shrink-0 card-3d-sm transition-transform duration-150 group-hover:-translate-y-0.5">
+              <Brain size={20} className="md:w-[22px] md:h-[22px]" />
             </div>
-            <span className="font-semibold text-lg tracking-wider font-mono text-ink">ALOS</span>
-          </div>
+            <span className="font-semibold text-lg leading-tight tracking-[0.12em] font-mono text-ink">
+              ALOS
+            </span>
+          </Link>
           <button
-            className="md:hidden p-1.5 rounded-md text-ink-secondary hover:text-ink hover:bg-hover transition-colors"
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl bg-surface text-ink-secondary hover:text-ink hover:bg-hover transition-colors btn-3d-sm shrink-0"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Close navigation menu"
           >
-            <X size={20} />
+            <X size={18} strokeWidth={2} />
           </button>
         </div>
 
@@ -95,32 +111,42 @@ export default function Layout() {
                 key={tab.id}
                 to={tab.path}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`relative w-full flex items-center px-3 py-2.5 rounded-lg text-sm transition-all duration-150 ${
+                className={`group relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm transition-all duration-150 ${
                   isActive
                     ? 'bg-accent text-accent-fg font-semibold btn-3d-sm'
-                    : 'border border-transparent text-ink-secondary hover:bg-hover/85 hover:text-ink font-medium'
+                    : 'border border-transparent text-ink-secondary hover:bg-hover/85 hover:text-ink hover:border-line/60 font-medium'
                 }`}
               >
-                <div className="flex items-center justify-start w-full gap-3">
-                  <span className={isActive ? 'text-accent-fg' : 'text-ink-muted'}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className={`shrink-0 transition-colors ${
+                      isActive ? 'text-accent-fg' : 'text-ink-muted group-hover:text-ink'
+                    }`}
+                  >
                     {tab.icon}
                   </span>
-                  <span>{tab.label}</span>
+                  <span className="truncate">{tab.label}</span>
                 </div>
+                {isActive && (
+                  <ChevronRight size={15} className="text-accent-fg/80 shrink-0" strokeWidth={2.25} />
+                )}
               </Link>
             );
           })}
         </nav>
 
         {/* Bottom Left Session ID Indicator */}
-        <div className="p-4 border-t border-line mt-auto bg-sidebar">
-          <div className="flex items-center justify-start gap-3 px-3 py-2.5 rounded-lg bg-surface card-3d-sm">
-            <Fingerprint size={16} className="text-ink-muted shrink-0" />
+        <div className="p-3.5 border-t border-line/80 mt-auto bg-surface/40">
+          <div className="flex items-center justify-start gap-3 px-3 py-2.5 rounded-xl bg-surface card-3d-sm">
+            <Fingerprint
+              size={16}
+              className={`shrink-0 ${sessionId !== 'SYS-IDLE' ? 'text-sage' : 'text-ink-muted'}`}
+            />
             <div className="flex flex-col min-w-0">
-              <span className="text-[10px] font-mono uppercase font-semibold tracking-wider text-ink-muted">
+              <span className="text-[10px] font-mono uppercase font-semibold tracking-wider text-ink-muted truncate">
                 Active Session
               </span>
-              <span className="font-mono text-xs text-ink font-semibold truncate tabular-nums">
+              <span className="font-mono text-xs text-ink font-semibold truncate tabular-nums mt-0.5">
                 {sessionId}
               </span>
             </div>
@@ -131,23 +157,25 @@ export default function Layout() {
       {/* Main Content Container */}
       <main className="flex-1 relative overflow-y-auto overflow-x-hidden bg-transparent transition-colors flex flex-col min-w-0">
         {/* Mobile Header */}
-        <header className="md:hidden sticky top-0 grid grid-cols-[1fr_auto_1fr] items-center px-3.5 sm:px-4 py-3 bg-surface/95 backdrop-blur-sm border-b border-line-strong shadow-control z-30 shrink-0">
-          <button
-            className="justify-self-start p-2 -ml-2 text-ink-secondary rounded-lg hover:bg-hover hover:text-ink transition-colors"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open navigation menu"
-          >
-            <Menu size={22} />
-          </button>
-          <div className="justify-self-center flex items-center gap-2">
-            <Brain size={19} className="text-accent" />
-            <span className="font-semibold font-mono text-ink tracking-wider">ALOS</span>
-          </div>
-          <div className="justify-self-end flex items-center gap-2">
-            <GitHubLink />
-            <ThemeToggle />
-          </div>
-        </header>
+        <div className="md:hidden sticky top-0 z-30 px-3 pt-2.5 pb-1.5 bg-gradient-to-b from-canvas via-canvas/85 to-transparent shrink-0 pointer-events-none">
+          <header className="pointer-events-auto grid grid-cols-[1fr_auto_1fr] items-center px-2.5 py-2 rounded-2xl bg-accent backdrop-blur-sm border border-accent-border shadow-[0_3px_0_0_#3e271b] dark:shadow-[0_3px_0_0_#141312,0_4px_0_0_#6c5f4c]">
+            <button
+              className="justify-self-start inline-flex items-center justify-center w-9 h-9 text-accent-fg/95 hover:text-accent-fg hover:bg-accent-hover dark:hover:bg-black/10 rounded-xl transition-colors"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <Menu size={21} strokeWidth={2} />
+            </button>
+            <div className="justify-self-center flex items-center gap-2">
+              <Brain size={19} className="text-accent-fg" />
+              <span className="font-semibold font-mono text-accent-fg tracking-[0.12em] text-sm">ALOS</span>
+            </div>
+            <div className="justify-self-end flex items-center gap-1.5 dark:[&_a]:border-[#181614] dark:[&_button]:border-[#181614]">
+              <GitHubLink />
+              <ThemeToggle />
+            </div>
+          </header>
+        </div>
 
         {/* Desktop utility bar */}
         <div className="hidden md:flex items-center justify-end gap-2.5 px-6 lg:px-10 pt-5 pb-1 max-w-7xl mx-auto w-full shrink-0">
@@ -155,7 +183,7 @@ export default function Layout() {
           <ThemeToggle />
         </div>
 
-        <div className="px-3.5 pt-5 pb-6 sm:px-6 md:px-6 lg:px-10 md:pt-2 md:pb-8 max-w-7xl mx-auto flex-1 w-full min-w-0">
+        <div className="px-3.5 pt-3 pb-6 sm:px-6 md:px-6 lg:px-10 md:pt-2 md:pb-8 max-w-7xl mx-auto flex-1 w-full min-w-0">
           <Outlet />
         </div>
 
