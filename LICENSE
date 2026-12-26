@@ -1,0 +1,125 @@
+ALOS Academic Research & Source-Available License
+(All Rights Reserved - Public Audit & Transparency Only)
+
+Copyright (c) 2026 Diptodeep Biswas. All Rights Reserved.
+
+1. WORK & PROVENANCE
+
+This license governs the "Adaptive Learning Orchestration System (ALOS)"
+project (the "Work"), including all original source code, system architecture,
+multi-agent orchestration logic, prompts, schemas, API services, frontend
+interface, scripts, database migrations, configuration templates, visual assets,
+documentation, experimental outputs, and accompanying research report.
+
+Academic Project Record:
+  Project Title     : Adaptive Learning Orchestration System (ALOS)
+  Author            : Diptodeep Biswas
+  Program           : Bachelor of Technology in Computer Science and Engineering
+                      (Internet of Things, Cyber Security & Blockchain Technology)
+  Institution       : University of Engineering & Management (UEM), Kolkata
+  Academic Session  : 2026-2027
+
+This Work is an original, bonafide academic research project carried out under
+faculty supervision at the University of Engineering & Management, Kolkata, in
+partial fulfillment of the degree requirements listed above. Official
+certification records (including institutional registration and enrollment
+identifiers) are maintained separately and are available for legitimate
+academic or legal verification. It has not been submitted to any other
+university or institute.
+
+2. COPYRIGHT & OWNERSHIP
+
+All copyright, moral rights, and other intellectual property rights in the Work
+are retained exclusively by the Author, Diptodeep Biswas, subject only to any
+applicable institutional intellectual property policies of the University of
+Engineering & Management, Kolkata.
+
+No transfer of ownership, open-source license, patent license, or trademark
+right is granted by this document.
+
+3. PUBLIC ACCESS: PERMITTED USE (AUDIT & TRANSPARENCY ONLY)
+
+This repository is made publicly accessible solely for academic transparency,
+peer inspection, verification, and auditing. Subject to full compliance with
+this License, you are granted a limited, non-exclusive, revocable,
+non-transferable right to:
+
+  (a) View and read the Work and its source code directly in the public
+      repository for auditing, evaluation, and research verification;
+  (b) Temporarily download or clone the repository locally strictly as needed
+      for personal inspection, academic review, or verification of the
+      published research; and
+  (c) Cite or briefly reference the Work in academic writing, reviews, or
+      presentations, provided you give clear, accurate attribution naming the
+      Author, project title, institution, academic session, and source
+      repository.
+
+Public availability of the source code does NOT constitute an open-source
+license. Viewing or technical access provided through a hosting platform's
+terms of service does not grant any additional rights beyond those expressly
+stated in this License.
+
+4. RESTRICTIONS & PROHIBITED USES
+
+Except as expressly permitted in Section 3, or with the prior written consent
+of the Author, you may NOT:
+
+  (a) Copy, reproduce, republish, mirror, redistribute, or sublicense the Work
+      or any substantial portion of it in any form or medium;
+  (b) Modify, adapt, translate, merge, or create derivative works based upon
+      the Work;
+  (c) Deploy, host, operate, or use the Work (in whole or in part) for
+      commercial purposes, production systems, or public-facing services;
+  (d) Claim authorship of, plagiarize, impersonate as the creator of, or submit
+      the Work (or any modified version of it) as your own to any university,
+      institution, journal, conference, hackathon, or evaluation body; or
+  (e) Remove, obscure, or alter any copyright notice, license text, author
+      attribution, or academic provenance record included in the Work.
+
+5. THIRD-PARTY COMPONENTS & DATASETS
+
+This License applies exclusively to the original contributions of the Author
+within the Work. Third-party open-source packages, frameworks, fonts, icons,
+API services, and external datasets (including, without limitation, the EDNet
+dataset and any upstream dependencies listed in requirements or package
+manifests) remain the property of their respective owners and are governed by
+their own applicable licenses and terms of use.
+
+6. ENFORCEMENT & REMEDIES
+
+Unauthorized copying, redistribution, plagiarism, misrepresentation of
+authorship, or any other violation of this License infringes the Author's
+rights and automatically terminates the limited permissions granted in
+Section 3.
+
+Such violations may be pursued through appropriate legal and institutional
+remedies to the extent permitted by applicable law, including copyright
+infringement claims, injunctive relief, damages, platform takedown notices,
+and academic misconduct reporting to the relevant institution.
+
+7. GOVERNING LAW & SEVERABILITY
+
+This License is governed by and construed in accordance with the laws of India,
+including the Copyright Act, 1957, and applicable international copyright
+conventions (such as the Berne Convention), with courts in Kolkata, West Bengal,
+India having jurisdiction where legally appropriate.
+
+If any provision of this License is held invalid or unenforceable by a court of
+competent jurisdiction, the remaining provisions shall continue in full force
+and effect.
+
+8. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, ACCURACY, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR, PROJECT SUPERVISOR, OR THE UNIVERSITY OF ENGINEERING & MANAGEMENT,
+KOLKATA BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM, OUT
+OF, OR IN CONNECTION WITH THE WORK OR ITS ACCESS, INSPECTION, OR USE.
+
+9. PERMISSIONS & REQUESTS
+
+To request written permission for reuse, adaptation, academic collaboration,
+reproduction, or licensing outside the scope of Section 3, please contact the
+Author, Diptodeep Biswas, at diptodeepbofficial@gmail.com or via the
+repository owner profile (https://github.com/diptodeepb).

@@ -1,8 +1,15 @@
-# ALOS: Adaptive Learning Orchestration System
+<div align="center">
+  <img src="apps/web/public/logo.svg" alt="ALOS Logo" width="96" height="96" />
+  <h1>ALOS: Adaptive Learning Orchestration System</h1>
+  <p>
+    An intelligent, multi-agent platform designed to orchestrate pedagogical interventions based on learner mastery and system uncertainty, utilizing the EDNet dataset.
+  </p>
+  <p>
+    This research project leverages a deterministic statistical agent alongside a dynamic LLM Gateway to negotiate learning strategies in real-time. It resolves pedagogical conflicts dynamically using a LangGraph state machine.
+  </p>
+</div>
 
-An intelligent, multi-agent platform designed to orchestrate pedagogical interventions based on learner mastery and system uncertainty, utilizing the EDNet dataset.
-
-This research project leverages a deterministic statistical agent alongside a dynamic LLM Gateway to negotiate learning strategies in real-time. It resolves pedagogical conflicts dynamically using a LangGraph state machine.
+---
 
 ## 🚀 Technology Stack
 
@@ -143,3 +150,17 @@ The repository is configured via `vercel.json` and `api/index.py` to deploy both
 - **EDNet Analytics**: Global accuracy, learner level breakdown, and a theme-aware, mobile-responsive radar chart aggregated directly in Postgres via SQL RPC.
 - **Per-Tab Isolated Session Logs**: Each browser tab gets a fresh `SYS-IDLE` ready state (`System ready. Waiting for student evaluation.`), then mints a 6-char display ID (`ALO-SES-XXXXXX`) paired with a 128-bit secret token stored in `sessionStorage`. Supabase stores only the SHA-256 hash (`session_token_hash`). Logs render as a data table on desktop and stacked cards on mobile; refreshing keeps the same session, and opening a new tab starts a completely isolated session.
 - **Dynamic Configuration**: Adjust LLM routing, confidence thresholds, fallback student ID, and tracing preferences in a mobile-responsive Settings panel.
+
+---
+
+## 📜 Academic Provenance, License & Legal Notice
+
+**Adaptive Learning Orchestration System (ALOS)** is an original, bonafide research project carried out by **Diptodeep Biswas** under faculty supervision at the **University of Engineering & Management (UEM), Kolkata**, as part of the **B.Tech in Computer Science and Engineering (Internet of Things, Cyber Security & Blockchain Technology)** program (Academic Session `2026-2027`). Official certification and institutional identifiers are held separately and available upon legitimate academic or legal request.
+
+> **Public Audit & Transparency Notice:** This codebase is intentionally made public **solely for auditing, academic evaluation, and research transparency**. Public visibility does **not** grant an open-source license. Copying, redistributing, modifying, deploying, plagiarizing, or claiming this research work or its codebase as your own without prior written permission is strictly prohibited and may result in civil remedies, platform takedown action, academic misconduct reporting, and other applicable legal action under the **Copyright Act, 1957 (India)** and applicable international copyright laws.
+>
+> Third-party libraries and external datasets (such as EDNet) remain governed by their respective licenses. See the full custom [LICENSE](LICENSE) for complete terms and permitted citation rules.
+
+<p align="center">
+  <sub>© 2026 Diptodeep Biswas · All Rights Reserved.</sub>
+</p>
