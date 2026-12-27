@@ -13,6 +13,7 @@ import {
 import ModelSelect from '../../components/ModelSelect';
 
 import { apiUrl } from '../../lib/api';
+import { formatPercent } from '../../lib/format';
 import {
   DEFAULT_STUDENT_ID,
   MAX_LOG_ENTRIES,
@@ -278,7 +279,7 @@ export default function Settings() {
                   Agent Confidence Threshold
                 </label>
                 <span className="px-2.5 py-0.5 rounded bg-subtle dark:bg-accent dark:text-accent-fg text-ink font-semibold text-xs tabular-nums badge-3d">
-                  {config.confidenceThreshold.toFixed(2)}
+                  {formatPercent(config.confidenceThreshold, 0)}
                 </span>
               </div>
               <div className="py-1">
@@ -293,9 +294,9 @@ export default function Settings() {
                   className="w-full alos-slider cursor-pointer"
                 />
                 <div className="flex justify-between text-[10px] text-ink-muted mt-1.5 tabular-nums font-medium">
-                  <span>0.00</span>
-                  <span>0.50</span>
-                  <span>1.00</span>
+                  <span>0%</span>
+                  <span>50%</span>
+                  <span>100%</span>
                 </div>
               </div>
               <p className="text-xs text-ink-muted leading-relaxed">

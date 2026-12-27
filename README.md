@@ -29,8 +29,8 @@
 ## 🚀 Technology Stack
 
 - **Backend**: [FastAPI](https://fastapi.tiangolo.com/) & [LangGraph](https://python.langchain.com/v0.1/docs/langgraph/) (stateful multi-agent workflows), served via Vercel Python Functions in production (`api/index.py`).
-- **Database**: [Supabase](https://supabase.com/) (Postgres) storing pre-aggregated learner states (`learner_states`) and token-scoped orchestration logs (`session_logs`) with Row Level Security locked down to `service_role`.
-- **LLM Gateway**: `litellm` supporting **Mistral (`open-mistral-nemo` - Default)** and **Groq (`openai/gpt-oss-120b` - Capable, `openai/gpt-oss-20b` - Fast)** with automatic full 3-model fallback starting from whichever model is selected, falling back safely to deterministic heuristics only if all providers fail. Every model attempted and used is reported transparently in logs and the UI.
+- **Database**: [Supabase](https://supabase.com/) (Postgres) storing pre-aggregated learner states (`learner_states`), token-scoped orchestration logs (`session_logs`), and privacy-safe historical model evaluations (`model_evaluations`) with Row Level Security locked down to `service_role`.
+- **LLM Gateway**: `litellm` supporting a 4-model, 3-lab open-weight roster — **Groq (`qwen/qwen3.8-27b` - Default, `openai/gpt-oss-20b` - Fast, `openai/gpt-oss-120b` - Capable)** and **Mistral (`ministral-14b-latest` - Balanced)** — with automatic fallback ordering on live requests, isolated benchmarking mode (`disable_fallback=True`) for evaluation, and deterministic safe heuristics if all providers fail. Every model attempted and used is reported transparently in logs and the UI.
 - **Frontend**: React (SPA), Vite, and [Tailwind CSS v3](https://tailwindcss.com/) with a tactile 3D research UI: **light mode by default** (warm cream paper with coffee brown elements and deep ink-like editorial accents) and a **dark neutral grey-black mode** (`#0A0A0B` canvas, `#0F0F11` sidebar, `#161618` cards) with **warm cream contrasts** (`#EADEC8`, `#F0EADE`, `#E0D6C4`) matched to `logo.svg`, persisted via `localStorage` (`alo_theme`). Renders theme-aware sidebar SVG logos (`logo-light.svg` / `logo.svg`) while keeping `favicon.svg` strictly as the favicon. Features `IBM Plex Sans`/`Mono` typography, syntax-highlighted JSON state, a custom accessible React model picker (`ModelSelect`), responsive mobile views, and `/api` proxying for same-origin requests.
 - **Data Pipeline**: Standalone Hugging Face → Supabase ingestion script (`scripts/dataset/ingest_to_supabase.py`) supporting both pre-aggregated repos and direct `mgor/EDNet` streaming.
 
@@ -48,12 +48,13 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
 
 - `api/index.py` - Vercel serverless entrypoint exposing the FastAPI app from the repo root.
 - `apps/api/` - FastAPI routes (`main.py`), Supabase client (`supabase_client.py`), data service (`data_service.py`), and lean runtime `requirements.txt`.
-- `apps/web/` - React + Vite dashboard with relative `/api/v1/...` requests (`src/lib/api.ts`), validated shared settings (`src/lib/settings.ts`), custom model select (`src/components/ModelSelect.tsx`), brand logos (`public/logo-light.svg`, `public/logo.svg`, `public/favicon.svg`), and Vite dev proxy (`vite.config.ts`).
-- `ai/` - LangGraph orchestrator, agents, and `litellm` gateway with 3-model fallback tracking and prompt-injection delimiters.
+- `apps/web/` - React + Vite dashboard with relative `/api/v1/...` requests (`src/lib/api.ts`), validated shared settings (`src/lib/settings.ts`), percentage display formatters (`src/lib/format.ts`), historical model metric helpers (`src/lib/modelMetrics.ts`), split analytics views (`src/features/analytics/ModelAnalytics.tsx`, `DatasetAnalytics.tsx`), custom model select (`src/components/ModelSelect.tsx`), brand logos (`public/logo-light.svg`, `public/logo.svg`, `public/favicon.svg`), and Vite dev proxy (`vite.config.ts`).
+- `ai/` - LangGraph orchestrator (`orchestrator.py` with canonical action equivalence), agents, shared metrics & Beta(1, 1) uncertainty helper (`metrics.py`), and `litellm` gateway with 4-model fallback tracking, optional benchmark pacing/retries, and prompt-injection delimiters.
 - `packages/schemas/` - Shared Pydantic/TypedDict state schemas with strict value and pattern bounds.
 - `scripts/dataset/` - One-time Hugging Face → Supabase ingestion script (`ingest_to_supabase.py`) and isolated `requirements.txt`.
-- `supabase/migrations/` - SQL schema, RLS policies, `service_role` grants, and RPC functions (`20261225000000_init_alos.sql`, `20261226000000_subject_id_constraints.sql`).
-- `docs/research/` - Research & architecture notes ([index](docs/research/README.md): architecture, models, datasets, evaluation protocol, and observations).
+- `scripts/eval/` - Stratified 4-tier offline benchmark script (`benchmark_models.py`) writing summaries and JSON data directly to `docs/reports/`.
+- `supabase/migrations/` - SQL schema, RLS policies, `service_role` grants, and RPC functions (`20261225000000_init_alos.sql`, `20261226000000_subject_id_constraints.sql`, `20261227000000_model_evaluations.sql`, `20261227010000_semantic_agreement.sql`).
+- `docs/` - Documentation hub ([index](docs/README.md)), research notes ([research](docs/research/README.md)), and archived benchmark reports/data ([reports](docs/reports/README.md)).
 - `vercel.json` - Single-project Vercel monorepo config (frontend build, API rewrites, `excludeFiles`, and `bom1` region).
 
 <a id="prerequisites"></a>
@@ -101,7 +102,10 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
    SUPABASE_URL=https://<your-project-ref>.supabase.co
    SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 
-   # Optional: silences LiteLLM's startup GitHub pricing-map fetch
+   # Same-origin works automatically; set explicit origin(s) for CORS (no /api or trailing slash)
+   ALLOWED_ORIGINS="http://localhost:5173"
+
+   # Use LiteLLM's bundled pricing map to avoid remote GitHub fetches & warnings on cold start
    LITELLM_LOCAL_MODEL_COST_MAP=True
 
    # Ingestion script ONLY (not required in Vercel)
@@ -111,9 +115,11 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
    > **Security note:** Use the Supabase **Secret key** (`sb_secret_...`, or legacy `service_role` key) only in `apps/api/.env` and Vercel server environment variables. Never expose it in `apps/web` or any `VITE_` variable. Keep legacy Supabase JWT keys disabled on new projects.
 
 5. **Initialize Supabase schema**:
-   Open **Supabase Dashboard → SQL Editor**, paste and run both migrations in order:
+   Open **Supabase Dashboard → SQL Editor**, paste and run all four migrations in order:
    - [supabase/migrations/20261225000000_init_alos.sql](supabase/migrations/20261225000000_init_alos.sql) - creates `public.learner_states` and `public.session_logs` (with `session_token_hash` index), enables RLS with `service_role`-only grants, and adds `get_random_learner_id()` and `get_analytics_summary()` SQL RPCs.
    - [supabase/migrations/20261226000000_subject_id_constraints.sql](supabase/migrations/20261226000000_subject_id_constraints.sql) - adds `get_subject_id_max_length()` so Student ID validation dynamically matches `max(char_length(subject_id))` in your database *(defaults safely to `2-12` lowercase alphanumeric chars until applied; run `NOTIFY pgrst, 'reload schema';` if PostgREST reports `PGRST202` right after running it)*.
+   - [supabase/migrations/20261227000000_model_evaluations.sql](supabase/migrations/20261227000000_model_evaluations.sql) - creates privacy-safe `public.model_evaluations` (no `subject_id`, `session_id`, or `session_token_hash`) and `get_model_accuracy_summary(p_source text)` RPC for historical cross-session model analytics (`all`, `live`, `benchmark`).
+   - [supabase/migrations/20261227010000_semantic_agreement.sql](supabase/migrations/20261227010000_semantic_agreement.sql) - updates `get_model_accuracy_summary(p_source text)` to compute canonical semantic intent agreement (`LEARN ≈ REMEDIATE`, `PRACTICE ≈ REVISE`, `CHALLENGE ≈ ADVANCE`) non-destructively from stored action columns.
 
 6. **Ingest EDNet learner states from Hugging Face into Supabase**:
    ```bash
@@ -139,7 +145,7 @@ python3 start.py
 
 - **ALOS UI Dashboard**: [http://localhost:5173](http://localhost:5173)
 - **Backend API Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Health Check**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) *(returns `"ai_providers_connected": "X/3"`, per-provider boolean flags in `"ai_providers"`, and `"supabase_configured": true`)*
+- **Health Check**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) *(minimal status: `"status": "ok"`, `"ai_providers_connected": "2/2"`, boolean flags in `"ai_providers"` for `groq`/`mistral`, and `"supabase_configured": true` — omits internal model lists, algorithms, and route maps)*
 
 Press `Ctrl+C` to stop both servers gracefully.
 
@@ -152,26 +158,29 @@ The repository is configured via `vercel.json` and `api/index.py` to deploy both
 2. In [vercel.com/new](https://vercel.com/new), import the repository.
 3. Leave **Root Directory** blank (`.`).
 4. Add **Environment Variables** (Production & Preview):
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `MISTRAL_API_KEY`
-   - `GROQ_API_KEY`
-   - `OPENROUTER_API_KEY` *(optional)*
-   - `LITELLM_LOCAL_MODEL_COST_MAP=True` *(optional, avoids remote fetch timeout warnings & speeds up cold starts)*
+   - **Secrets:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` *(optional)*
+   - **Config:**
+     - `ALLOWED_ORIGINS=https://<your-app>.vercel.app` *(origin only — no `/api` or trailing slash)*
+     - `LITELLM_LOCAL_MODEL_COST_MAP=True` *(skips remote GitHub cost-map fetch on cold starts)*
    - *(`HF_TOKEN`, `HF_TARGET_REPO`, and `VITE_API_URL` are not needed in Vercel.)*
-5. Click **Deploy**.
+5. Click **Deploy** (redeploy after any env var change so it takes effect).
 6. Verify `https://<your-app>.vercel.app/api/v1/health`:
-   - Confirm `"ai_providers_connected"` (e.g. `"3/3"`) and `"supabase_configured": true`.
-   - Check the `x-vercel-id` response header starts with `bom1::`.
+   - Confirm minimal JSON (`"status": "ok"`, `"ai_providers_connected": "2/2"`, `"ai_providers": {"groq": true, "mistral": true}`, `"supabase_configured": true`) and `x-vercel-id` starting with `bom1::`.
+   - Confirm CORS allows your domain (`curl -i -H "Origin: https://<your-app>.vercel.app" https://<your-app>.vercel.app/api/v1/health` shows `access-control-allow-origin`) and omits that header for unrelated origins (e.g., `https://evil.example.com`).
 
 <a id="key-features"></a>
 ## 🧩 Key Features
 
 - **Real-Time Orchestration & Telemetry**: Watch agents propose and negotiate interventions live on the Diagnostics Dashboard with syntax-highlighted JSON state, a labeled `Randomize` button (`get_random_learner_id()`), agent proposal threshold filtering badges, and a responsive **Execution Details** grid displaying the actual model(s) used per step, full fallback chain when failover occurs, active confidence threshold, verbose logging state, log cap, and filtered agents.
 - **Strict Input Validation & Hardened API**: Student IDs are restricted to lowercase alphanumeric characters bounded dynamically by `get_subject_id_max_length()` (fallback `2-12`). Unknown IDs return explicit `404` errors with **zero** fabricated records or false session logs. `POST /api/v1/decisions` re-verifies `X-Subject-Id` against Supabase, allowlists models, validates all settings headers, separates LLM system instructions from delimited data payloads, and sets standard security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`).
-- **EDNet Analytics**: Global accuracy, learner level breakdown (2×2 grid on mobile, 4-column on desktop), and a theme-aware, mobile-responsive radar chart aggregated directly in Postgres via SQL RPC.
+- **Split Analytics & Historical Model Accuracy**:
+  - **Analytics → Models** (`/analytics/models`, `GET /api/v1/analytics/models?source=all|live|benchmark`): historical cross-session model accuracy, primary success, validation pass, average confidence, semantic agreement, fallback rate, and latency across `public.model_evaluations` (with `All / Live / Benchmark` filtering, horizontal grouped bars on mobile, explicit dark-mode tooltip/legend contrast, and suppressed SVG tap/focus outlines).
+  - **Analytics → Dataset** (`/analytics/dataset`, `GET /api/v1/analytics/dataset`): global EDNet student accuracy, learner tier breakdown (2×2 grid on mobile, 4-column on desktop), and a theme-aware, mobile-responsive radar chart aggregated directly in Postgres via SQL RPC.
+  - All backend ratios stay in `[0.0, 1.0]` decimal form while the frontend uniformly formats mastery, uncertainty, confidence, threshold, and accuracy values as percentages.
+- **Sample-Size-Aware Uncertainty**: Computes learner uncertainty using normalized **Beta(1, 1) posterior standard deviation** over `(correct_answers, total_questions)` (`n=0 → 100%`, `1/1 → 82%`, `8/10 → 42%`, `80/100 → 14%`), avoiding false certainty on sparse interaction histories.
+- **Canonical Action Equivalence**: `deterministic_validator` maps semantically equivalent actions (`LEARN ≈ REMEDIATE`, `PRACTICE ≈ REVISE`, `CHALLENGE ≈ ADVANCE`) so agreeing agents resolve directly as `PASSED` without triggering unnecessary conflict-mediation LLM calls.
 - **Per-Tab Isolated Session Logs**: Each browser tab gets a fresh `SYS-IDLE` ready state (`System ready. Waiting for student evaluation.`), then mints a 6-char display ID (`ALO-SES-XXXXXX`) paired with a 128-bit secret token stored in `sessionStorage` with matching sage active indicators in both the sidebar and Session Logs header. Supabase stores only the SHA-256 hash (`session_token_hash`). Queries respect the configured log display cap (`?limit=1..1000`, default `100`), logs render as a data table on desktop and stacked cards on mobile, refreshing keeps the same session, and opening a new tab starts a completely isolated session.
-- **Real Dynamic Configuration**: Every setting is enforced end-to-end and reported in logs and telemetry: custom accessible model selector (`Default`, `Capable`, `Fast`), live backend API key warning in Settings (shown only when `MISTRAL_API_KEY` or `GROQ_API_KEY` is missing from the backend environment, explicitly listing the missing env var(s) via `/api/v1/health`'s `ai_providers` flags), active `confidenceThreshold` filtering in the LangGraph validator, real `verbose` vs concise logging toggle, editable `maxContextLogs` (`1-1000`, default `100`), and a locked **Default Subject ID** (`u63386`) protected from `localStorage` tampering.
+- **Real Dynamic Configuration**: Every setting is enforced end-to-end and reported in logs and telemetry: custom accessible model selector (`Default`, `Fast`, `Capable`, `Balanced`), live backend API key warning in Settings (shown only when `MISTRAL_API_KEY` or `GROQ_API_KEY` is missing from the backend environment, explicitly listing the missing env var(s) via `/api/v1/health`'s `ai_providers` flags), active `confidenceThreshold` filtering in the LangGraph validator, real `verbose` vs concise logging toggle, editable `maxContextLogs` (`1-1000`, default `100`), and a locked **Default Subject ID** (`u63386`) protected from `localStorage` tampering.
 
 ---
 

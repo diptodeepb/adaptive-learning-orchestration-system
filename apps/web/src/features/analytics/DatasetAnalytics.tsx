@@ -1,116 +1,90 @@
 import { useState, useEffect } from 'react';
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip } from 'recharts';
+import {
+  Radar,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  ResponsiveContainer,
+  Tooltip,
+} from 'recharts';
 import { Loader2, Database, Network } from 'lucide-react';
 import { apiUrl } from '../../lib/api';
-
-function useIsDarkMode() {
-  const [isDark, setIsDark] = useState(() =>
-    document.documentElement.classList.contains('dark')
-  );
-
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  return isDark;
-}
-
-function useIsCompactScreen() {
-  const [isCompact, setIsCompact] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 479px)').matches : false
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 479px)');
-    const onChange = (e: MediaQueryListEvent) => setIsCompact(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  return isCompact;
-}
+import {
+  getChartColors,
+  getTooltipItemStyle,
+  getTooltipLabelStyle,
+  getTooltipStyle,
+  useIsDarkMode,
+  useIsMobileChart,
+} from './chartTheme';
 
 function mapMetricDotColor(_rawColor: string | undefined, idx: number): string {
   return idx % 2 === 0 ? 'bg-ink' : 'bg-ink-muted';
 }
 
-export default function Analytics() {
+function compactRadarLabel(label: string): string {
+  const map: Record<string, string> = {
+    'Global Accuracy': 'Accuracy',
+    'Engagement (Vol)': 'Engagement',
+    'Advanced %': 'Advanced',
+    'Intermediate %': 'Intermed.',
+    'Beginner %': 'Beginner',
+  };
+  return map[label] ?? label;
+}
+
+export default function DatasetAnalytics() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const isDark = useIsDarkMode();
-  const isCompact = useIsCompactScreen();
+  const isMobile = useIsMobileChart();
 
   useEffect(() => {
-    const fetchAnalytics = async () => {
+    const fetchDataset = async () => {
       try {
-        const response = await fetch(apiUrl('/api/v1/analytics'));
+        const response = await fetch(apiUrl('/api/v1/analytics/dataset'));
         if (response.ok) {
-          const json = await response.json();
-          setData(json);
+          setData(await response.json());
         }
       } catch (e) {
-        console.error('Failed to fetch analytics', e);
+        console.error('Failed to fetch dataset analytics', e);
       } finally {
         setLoading(false);
       }
     };
-    fetchAnalytics();
+    fetchDataset();
   }, []);
 
   if (loading || !data) {
     return (
       <div className="flex flex-col items-center justify-center h-[50vh]">
         <Loader2 className="w-7 h-7 animate-spin text-ink-muted mb-3" />
-        <span className="font-mono text-sm text-ink-secondary">Loading analytics...</span>
+        <span className="font-mono text-sm text-ink-secondary">Loading dataset analytics...</span>
       </div>
     );
   }
 
   const { subjectMastery, radarData, questionProficiency } = data;
-
-  const chartColors = isDark
-    ? {
-        grid: '#3A3A40',
-        angleTick: '#E0D6C4',
-        radiusTick: '#88837B',
-        stroke: '#EADEC8',
-        fill: '#EADEC8',
-        fillOpacity: 0.16,
-        tooltipBg: '#161618',
-        tooltipBorder: '#C9BEAA',
-        tooltipText: '#F0EADE',
-      }
-    : {
-        grid: '#A89480',
-        angleTick: '#2A1A13',
-        radiusTick: '#705341',
-        stroke: '#5C3A26',
-        fill: '#8A581A',
-        fillOpacity: 0.14,
-        tooltipBg: '#FDFAF4',
-        tooltipBorder: '#4A2F23',
-        tooltipText: '#2A1A13',
-      };
+  const colors = getChartColors(isDark);
+  const tooltipStyle = getTooltipStyle(colors);
+  const tooltipLabelStyle = getTooltipLabelStyle(colors);
+  const tooltipItemStyle = getTooltipItemStyle(colors);
 
   return (
     <div className="space-y-8 pb-6 min-w-0">
+      <div className="pb-5 border-b border-line-strong/70">
+        <h1 className="text-xl sm:text-2xl lg:text-3xl font-mono font-semibold tracking-tight text-ink flex items-center gap-2.5 sm:gap-3">
+          <Database className="w-6 h-6 sm:w-7 sm:h-7 lg:w-8 lg:h-8 text-ink-secondary shrink-0" />
+          <span className="break-words">Dataset Overview</span>
+        </h1>
+        <p className="text-ink-secondary mt-2 font-mono text-xs sm:text-sm leading-relaxed">
+          EDNet student accuracy and score breakdown.
+        </p>
+      </div>
 
       {/* Global Distribution Analysis */}
       <section>
-        <div className="flex items-center gap-2.5 mb-5 border-b border-line-strong/70 pb-3">
-          <Database className="w-5 h-5 text-accent shrink-0" />
-          <h2 className="text-base sm:text-lg lg:text-xl font-semibold font-mono text-ink uppercase tracking-wider break-words">
-            EDNet Dataset Overview
-          </h2>
-        </div>
-
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {subjectMastery.map((item: any, idx: number) => (
             <div
@@ -142,62 +116,59 @@ export default function Analytics() {
 
       {/* Spider Graph & Telemetry Metrics */}
       <section>
-        <div className="flex items-center gap-2.5 mb-5 border-b border-line-strong/70 pb-3 mt-4">
-          <Network className="w-5 h-5 text-tealstone shrink-0" />
+        <div className="flex items-center gap-2.5 mb-5 border-b border-line-strong/70 pb-3">
+          <Network className="w-5 h-5 text-ink-secondary shrink-0" />
           <h2 className="text-base sm:text-lg lg:text-xl font-semibold font-mono text-ink uppercase tracking-wider break-words">
-            Student Distribution Radar
+            Cohort Breakdown
           </h2>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Radar Chart */}
-          <div className="bg-surface rounded-xl card-3d p-2 sm:p-6 flex flex-col items-center justify-center min-h-[290px] sm:min-h-[390px] min-w-0">
-            <div className="w-full h-[270px] sm:h-[340px]">
+          <div className="bg-surface rounded-xl card-3d p-2 sm:p-6 flex flex-col items-center justify-center min-h-[300px] sm:min-h-[390px] min-w-0">
+            <div className="w-full h-[280px] sm:h-[340px]">
               <ResponsiveContainer width="100%" height="100%">
                 <RadarChart
                   cx="50%"
                   cy="50%"
-                  outerRadius={isCompact ? '52%' : '68%'}
+                  outerRadius={isMobile ? '56%' : '68%'}
                   data={radarData}
                 >
-                  <PolarGrid stroke={chartColors.grid} strokeDasharray="3 3" />
+                  <PolarGrid stroke={colors.grid} strokeDasharray="3 3" />
                   <PolarAngleAxis
                     dataKey="subject"
+                    tickFormatter={(val: string) => (isMobile ? compactRadarLabel(val) : val)}
                     tick={{
-                      fill: chartColors.angleTick,
-                      fontSize: isCompact ? 9 : 10.5,
+                      fill: colors.angleTick,
+                      fontSize: isMobile ? 9.5 : 10.5,
                       fontFamily: 'IBM Plex Mono, monospace',
                     }}
                   />
                   <PolarRadiusAxis
                     angle={90}
                     domain={[0, 100]}
+                    tickFormatter={(v) => `${v}%`}
                     tick={{
-                      fill: chartColors.radiusTick,
-                      fontSize: isCompact ? 8.5 : 10,
+                      fill: colors.radiusTick,
+                      fontSize: isMobile ? 8.5 : 10,
                       fontFamily: 'IBM Plex Mono, monospace',
                     }}
                     axisLine={false}
                   />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: chartColors.tooltipBg,
-                      borderColor: chartColors.tooltipBorder,
-                      borderRadius: '8px',
-                      fontFamily: 'IBM Plex Mono, monospace',
-                      fontSize: '12px',
-                      color: chartColors.tooltipText,
-                      boxShadow: isDark ? '3px 3px 0 0 #34343A' : '3px 3px 0 0 #5C3A26',
-                    }}
+                    contentStyle={tooltipStyle}
+                    labelStyle={tooltipLabelStyle}
+                    itemStyle={tooltipItemStyle}
+                    formatter={(value: unknown) => [`${value}%`, 'EDNet Global']}
                   />
                   <Radar
                     name="EDNet Global"
                     dataKey="A"
-                    stroke={chartColors.stroke}
+                    stroke={colors.stroke}
                     strokeWidth={2}
-                    fill={chartColors.fill}
-                    fillOpacity={chartColors.fillOpacity}
-                    dot={{ r: isCompact ? 3 : 3.5, fill: chartColors.stroke }}
+                    fill={colors.fill}
+                    fillOpacity={colors.fillOpacity}
+                    dot={{ r: isMobile ? 3 : 3.5, fill: colors.stroke }}
                   />
                 </RadarChart>
               </ResponsiveContainer>
@@ -226,11 +197,7 @@ export default function Analytics() {
                     </div>
                   </div>
                 </div>
-                <div
-                  className={`text-xl font-semibold tabular-nums shrink-0 ${
-                    parseFloat(item.score) < 85 ? 'text-brass' : 'text-sage'
-                  }`}
-                >
+                <div className="text-xl font-semibold tabular-nums shrink-0 text-ink">
                   {item.correct}
                 </div>
               </div>

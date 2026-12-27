@@ -416,3 +416,25 @@
 ::view-transition-new(root) {
   z-index: 9999;
 }
+
+/* Remove browser tap flash and focus outline on Recharts SVG containers (mobile & desktop) */
+.recharts-wrapper,
+.recharts-wrapper:focus,
+.recharts-wrapper:focus-visible,
+.recharts-wrapper *,
+.recharts-surface,
+.recharts-surface:focus,
+.recharts-surface:focus-visible,
+.recharts-responsive-container,
+.recharts-responsive-container * {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevent default black tap highlight flash on interactive cards/buttons in mobile WebKit */
+button,
+a,
+[role="button"],
+[role="option"] {
+  -webkit-tap-highlight-color: transparent;
+}

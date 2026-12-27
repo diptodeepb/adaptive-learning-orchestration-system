@@ -3,6 +3,8 @@ from packages.schemas.state import OrchestrationState
 from ai.agents.knowledge import knowledge_agent
 from ai.agents.pedagogical import pedagogical_agent
 from ai.llm_gateway import orchestrate_conflict
+from ai.metrics import canonical_action as _canonical_action
+
 
 def deterministic_validator(state: OrchestrationState) -> dict:
     """
@@ -40,8 +42,8 @@ def deterministic_validator(state: OrchestrationState) -> dict:
             "models_attempted": {k: list(v) for k, v in settings.get("models_attempted", {}).items()},
         }
 
-    actions = [p.action for p in eligible]
-    has_disagreement = len(set(actions)) > 1
+    canonical_actions = [_canonical_action(p.action) for p in eligible]
+    has_disagreement = len(set(canonical_actions)) > 1
 
     # If qualifying proposals disagree, invoke the LLM orchestrator on eligible ones only
     if has_disagreement:
