@@ -52,7 +52,12 @@ export default function ModelAnalytics() {
   const isMobile = useIsMobileChart();
 
   const fetchSessionLogs = useCallback(async () => {
-    const token = sessionStorage.getItem('active_session_token');
+    let token: string | null = null;
+    try {
+      token = sessionStorage.getItem('active_session_token');
+    } catch {
+      token = null;
+    }
     if (!token) {
       setSessionLogs([]);
       return;

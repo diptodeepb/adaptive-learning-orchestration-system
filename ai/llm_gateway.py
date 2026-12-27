@@ -5,6 +5,8 @@ import time
 from litellm import completion
 from packages.schemas.state import InterventionProposal, LearnerState
 
+LLM_REQUEST_TIMEOUT_SECONDS = 25
+
 DEFAULT_MODEL = "groq/qwen/qwen3.8-27b"
 FALLBACK_MODELS = [
     "groq/qwen/qwen3.8-27b",
@@ -91,6 +93,7 @@ def _completion_with_optional_retries(
                 "model": candidate,
                 "messages": messages,
                 "temperature": temperature,
+                "timeout": LLM_REQUEST_TIMEOUT_SECONDS,
             }
             if response_format is not None:
                 kwargs["response_format"] = response_format
@@ -175,6 +178,8 @@ def generate_pedagogical_proposal(learner_state: LearnerState, settings: dict | 
                 active_settings=active_settings,
             )
             content = response.choices[0].message.content
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("LLM returned empty or non-text content.")
             models_used["pedagogical"] = candidate
             return InterventionProposal.model_validate_json(content)
         except Exception as e:
@@ -231,7 +236,10 @@ def orchestrate_conflict(learner_state: LearnerState, proposals: list[Interventi
                 temperature=0.1,
                 active_settings=active_settings,
             )
-            action = response.choices[0].message.content.strip().upper()
+            raw_content = response.choices[0].message.content
+            if not isinstance(raw_content, str) or not raw_content.strip():
+                raise ValueError("LLM returned empty or non-text content.")
+            action = raw_content.strip().upper()
             models_used["orchestrator"] = candidate
             if action in VALID_ACTIONS:
                 return action

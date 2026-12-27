@@ -1,13 +1,16 @@
+import collections
 import datetime
 import hashlib
+import math
 import os
 import re
 import secrets
+import threading
 import time
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 import uvicorn
 
 SESSION_ID_PATTERN = re.compile(r"^ALO-SES-[A-F0-9]{6}$")
@@ -47,7 +50,27 @@ from apps.api.data_service import (
 )
 from apps.api.supabase_client import is_supabase_configured
 
-app = FastAPI(title="Adaptive Learning Orchestration API")
+_MAX_REQUEST_BODY_BYTES = 16 * 1024  # 16 KB cap for JSON API payloads
+_ENABLE_API_DOCS = (
+    os.getenv("ENABLE_API_DOCS", "").strip().lower() in ("1", "true", "yes")
+    or os.getenv("VERCEL_ENV", "").strip().lower() != "production"
+)
+_RATE_LIMIT_RULES: list[tuple[str, str, int, float]] = [
+    ("POST", "/api/v1/decisions", 15, 60.0),
+    ("GET", "/api/v1/logs", 60, 60.0),
+    ("GET", "/api/v1/analytics", 120, 60.0),
+    ("GET", "/api/v1/learner", 120, 60.0),
+]
+_rate_buckets: dict[tuple[str, str], collections.deque[float]] = {}
+_rate_lock = threading.Lock()
+_RATE_BUCKETS_MAX_KEYS = 5000
+
+app = FastAPI(
+    title="Adaptive Learning Orchestration API",
+    docs_url="/docs" if _ENABLE_API_DOCS else None,
+    redoc_url="/redoc" if _ENABLE_API_DOCS else None,
+    openapi_url="/openapi.json" if _ENABLE_API_DOCS else None,
+)
 
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
 allowed_origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
@@ -57,16 +80,115 @@ app.add_middleware(
     allow_origins=allowed_origins,
     allow_credentials=bool(allowed_origins) and "*" not in allowed_origins,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
+    allow_headers=[
+        "Content-Type",
+        "X-Subject-Id",
+        "X-LLM-Model",
+        "X-Confidence-Threshold",
+        "X-Verbose-Logging",
+        "X-Max-Log-Entries",
+        "X-Session-Id",
+        "X-Session-Token",
+    ],
 )
 
 
-@app.middleware("http")
-async def add_security_headers(request: Request, call_next):
-    response = await call_next(request)
+def _get_client_ip(request: Request) -> str:
+    # Prefer platform-set header on Vercel; fall back to first forwarded IP or socket host
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip:
+        return real_ip[:64]
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+
+def _check_rate_limit(request: Request) -> int | None:
+    """Return Retry-After seconds if rate-limited, else None (sliding window, per-instance)."""
+    method = request.method.upper()
+    path = request.url.path
+    matched_rule = None
+    for rule_method, prefix, max_hits, window_sec in _RATE_LIMIT_RULES:
+        if method == rule_method and path.startswith(prefix):
+            matched_rule = (prefix, max_hits, window_sec)
+            break
+    if matched_rule is None:
+        return None
+
+    prefix, max_hits, window_sec = matched_rule
+    client_ip = _get_client_ip(request)
+    key = (client_ip, f"{method}:{prefix}")
+    now = time.monotonic()
+    cutoff = now - window_sec
+
+    with _rate_lock:
+        if len(_rate_buckets) >= _RATE_BUCKETS_MAX_KEYS and key not in _rate_buckets:
+            # Drop stale buckets to bound memory usage
+            stale_keys = [
+                k for k, dq in _rate_buckets.items() if not dq or dq[-1] < cutoff
+            ]
+            for stale in stale_keys[:1000]:
+                _rate_buckets.pop(stale, None)
+            if len(_rate_buckets) >= _RATE_BUCKETS_MAX_KEYS:
+                _rate_buckets.pop(next(iter(_rate_buckets)), None)
+
+        bucket = _rate_buckets.setdefault(key, collections.deque())
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        if len(bucket) >= max_hits:
+            retry_after = max(1, int(window_sec - (now - bucket[0])) + 1)
+            return retry_after
+        bucket.append(now)
+    return None
+
+
+def _apply_security_headers(response, path: str) -> None:
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    if path.startswith(("/api/v1/logs", "/api/v1/decisions", "/api/v1/learner/")):
+        response.headers["Cache-Control"] = "no-store"
+
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next):
+    path = request.url.path
+
+    # OWASP API4:2023 - Reject oversized request payloads early
+    content_length = request.headers.get("content-length")
+    if content_length and request.method.upper() in ("POST", "PUT", "PATCH"):
+        try:
+            if int(content_length) > _MAX_REQUEST_BODY_BYTES:
+                resp = JSONResponse(
+                    status_code=413,
+                    content={"detail": "Request payload too large."},
+                )
+                _apply_security_headers(resp, path)
+                return resp
+        except ValueError:
+            resp = JSONResponse(
+                status_code=400,
+                content={"detail": "Invalid Content-Length header."},
+            )
+            _apply_security_headers(resp, path)
+            return resp
+
+    # OWASP API4:2023 - Sliding-window rate limiting per IP & endpoint group
+    retry_after = _check_rate_limit(request)
+    if retry_after is not None:
+        resp = JSONResponse(
+            status_code=429,
+            content={"detail": "Too many requests. Please try again shortly."},
+            headers={"Retry-After": str(retry_after)},
+        )
+        _apply_security_headers(resp, path)
+        return resp
+
+    response = await call_next(request)
+    _apply_security_headers(response, path)
     return response
 
 
@@ -130,7 +252,9 @@ def make_log(
 
 @app.get("/")
 def root():
-    return RedirectResponse(url="/docs")
+    if _ENABLE_API_DOCS:
+        return RedirectResponse(url="/docs")
+    return {"service": "ALOS API", "status": "ok"}
 
 
 def _get_configured_ai_providers() -> dict[str, bool]:
@@ -172,10 +296,10 @@ def parse_confidence_threshold(raw_value: str | None) -> float:
             status_code=400,
             detail="Invalid X-Confidence-Threshold header. Must be a number between 0.0 and 1.0.",
         )
-    if parsed < 0.0 or parsed > 1.0:
+    if not math.isfinite(parsed) or parsed < 0.0 or parsed > 1.0:
         raise HTTPException(
             status_code=400,
-            detail="X-Confidence-Threshold must be between 0.0 and 1.0.",
+            detail="X-Confidence-Threshold must be a finite number between 0.0 and 1.0.",
         )
     return round(parsed, 2)
 
@@ -220,8 +344,8 @@ def get_logs(
     if not x_session_token:
         raise HTTPException(status_code=401, detail="Missing X-Session-Token header")
     token = x_session_token.strip().lower()
-    if not SESSION_TOKEN_PATTERN.fullmatch(token):
-        return []
+    if len(token) > 64 or not SESSION_TOKEN_PATTERN.fullmatch(token):
+        raise HTTPException(status_code=401, detail="Invalid X-Session-Token header")
     return fetch_session_logs(session_token_hash=hash_session_token(token), limit=limit)
 
 
@@ -421,7 +545,7 @@ def orchestrate_decision(
 ):
     # Strictly validate all settings headers against server allowlists / bounds
     model_name = x_llm_model.strip()
-    if model_name not in ALLOWED_LLM_MODELS:
+    if len(model_name) > 128 or model_name not in ALLOWED_LLM_MODELS:
         raise HTTPException(
             status_code=400,
             detail="Unsupported LLM model selection.",
@@ -627,7 +751,7 @@ def orchestrate_decision(
             "session_token": session_token,
         }
     except Exception as e:
-        print(f"ERROR: Orchestrator failed for {verified_subject_id}: {e}")
+        print(f"ERROR: Orchestrator failed ({type(e).__name__}) for {verified_subject_id}")
         log_batch.append(
             make_log(
                 "ERROR",

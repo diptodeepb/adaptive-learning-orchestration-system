@@ -32,12 +32,22 @@ function GitHubLink() {
 export default function Layout() {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [sessionId, setSessionId] = useState(sessionStorage.getItem('active_session_id') || 'SYS-IDLE');
+  const [sessionId, setSessionId] = useState(() => {
+    try {
+      return sessionStorage.getItem('active_session_id') || 'SYS-IDLE';
+    } catch {
+      return 'SYS-IDLE';
+    }
+  });
 
   useEffect(() => {
     const updateSessionId = () => {
-      const active = sessionStorage.getItem('active_session_id');
-      if (active) setSessionId(active);
+      try {
+        const active = sessionStorage.getItem('active_session_id');
+        if (active) setSessionId(active);
+      } catch {
+        // Ignore restricted storage access
+      }
     };
 
     window.addEventListener('sessionUpdate', updateSessionId);
