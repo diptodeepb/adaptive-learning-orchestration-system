@@ -495,7 +495,7 @@ export default function Dashboard() {
                 <div className="text-ink-secondary dark:text-[#443E35] text-[11px] uppercase font-semibold tracking-wider mb-1.5">
                   Final Orchestrator Decision
                 </div>
-                <div className="text-base sm:text-xl font-semibold text-ink dark:text-[#141311] break-words">
+                <div className="text-base sm:text-xl font-semibold text-ink dark:text-[#181614] break-words">
                   {decisionData.decision}
                 </div>
               </div>

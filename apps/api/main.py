@@ -128,22 +128,31 @@ def root():
     return RedirectResponse(url="/docs")
 
 
-def _count_configured_ai_providers() -> str:
-    provider_keys = ("MISTRAL_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY")
-    configured = sum(
-        1
-        for key in provider_keys
-        if (val := os.getenv(key, "").strip()) and not val.startswith("your_")
-    )
-    return f"{configured}/{len(provider_keys)}"
+def _get_configured_ai_providers() -> dict[str, bool]:
+    provider_keys = {
+        "mistral": "MISTRAL_API_KEY",
+        "groq": "GROQ_API_KEY",
+        "openrouter": "OPENROUTER_API_KEY",
+    }
+    return {
+        provider: bool((val := os.getenv(env_name, "").strip()) and not val.startswith("your_"))
+        for provider, env_name in provider_keys.items()
+    }
+
+
+def _count_configured_ai_providers(providers: dict[str, bool]) -> str:
+    configured = sum(1 for is_configured in providers.values() if is_configured)
+    return f"{configured}/{len(providers)}"
 
 
 # --- API Endpoints ---
 @app.get("/api/v1/health")
 def health_check():
+    providers = _get_configured_ai_providers()
     return {
         "status": "ok",
-        "ai_providers_connected": _count_configured_ai_providers(),
+        "ai_providers_connected": _count_configured_ai_providers(providers),
+        "ai_providers": providers,
         "supabase_configured": is_supabase_configured(),
     }
 
