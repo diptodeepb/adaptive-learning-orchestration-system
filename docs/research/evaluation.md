@@ -18,9 +18,9 @@ No formal benchmark suite has been executed yet. This document defines **what to
 | **Pedagogical Alignment** | Rule consistency | Share of LLM proposals satisfying the stated mastery/uncertainty rubric |
 | | Sensitivity to `confidence_threshold` | Sweep `0.50`, `0.60`, `0.70`, `0.80`, `0.90`, `0.95` over fixed student sample |
 
-## 2. Experiment Matrix (Template — Pending Runs)
+## 2. Experiment Matrix (Template - Pending Runs)
 
-Use a fixed stratified sample of real EDNet `subject_id`s spanning Beginner (`< 0.50`), Intermediate (`0.50–0.80`), and Advanced (`>= 0.80`).
+Use a fixed stratified sample of real EDNet `subject_id`s spanning Beginner (`< 0.50`), Intermediate (`0.50-0.80`), and Advanced (`>= 0.80`).
 
 | Run ID | Primary Model | Threshold | Sample Size | Disagreement % | Filtered % | Primary Success % | Heuristic Fallback % | p50 Latency | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ Use a fixed stratified sample of real EDNet `subject_id`s spanning Beginner (`< 
 
 ## 3. Recommended Analytics Addition
 
-The current **Analytics** radar chart plots compositional percentages (`Advanced %`, `Intermediate %`, `Beginner %`, which sum to 100%) alongside unrelated scalars (`Global Accuracy`, `Engagement`). Adding a **10-bin Mastery Distribution Histogram** (`0–10%` … `90–100%`) computed via a Postgres RPC (`get_mastery_histogram()`) over `public.learner_states` would reveal skew, bimodality, and outliers across the dataset without pulling raw rows past the 1,000-row Data API cap.
+The current **Analytics** radar chart plots compositional percentages (`Advanced %`, `Intermediate %`, `Beginner %`, which sum to 100%) alongside unrelated scalars (`Global Accuracy`, `Engagement`). Adding a **10-bin Mastery Distribution Histogram** (`0-10%` … `90-100%`) computed via a Postgres RPC (`get_mastery_histogram()`) over `public.learner_states` would reveal skew, bimodality, and outliers across the dataset without pulling raw rows past the 1,000-row Data API cap.
 
 ## 4. Planned Ablations
 

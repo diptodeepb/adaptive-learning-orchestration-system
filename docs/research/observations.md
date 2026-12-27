@@ -44,7 +44,7 @@ Key milestones, architectural trade-offs, and runtime observations drawn directl
 
 ### EDNet ID Length Variability
 - Live random sampling returned 7-character EDNet IDs (`u329703`, `u638397`: `u` + 6 digits), whereas the offline fallback `u63386` is 6 characters (`u` + 5 digits).
-- Rather than hard-capping at 6 characters (which would exclude valid sampled records), input validation enforces lowercase alphanumeric characters bounded dynamically by `get_subject_id_max_length()` (`max(char_length(subject_id))`, with a safe `2–12` fallback).
+- Rather than hard-capping at 6 characters (which would exclude valid sampled records), input validation enforces lowercase alphanumeric characters bounded dynamically by `get_subject_id_max_length()` (`max(char_length(subject_id))`, with a safe `2-12` fallback).
 
 ### PostgREST Schema Cache Behavior (`PGRST202`)
 - Deploying code that calls a new Postgres RPC before running its migration triggers `PGRST202` (*function not found in schema cache*).
@@ -71,8 +71,8 @@ Key milestones, architectural trade-offs, and runtime observations drawn directl
 | `u63386` | *verified DB* | *verified DB* | *verified DB* | `0.95` | *filtered `< 0.95`* | *filtered `< 0.95`* | `ASSESS` | `BELOW_CONFIDENCE_THRESHOLD` |
 
 ### Threshold Interaction with Deterministic Agent Confidence
-- `knowledge_agent` outputs fixed confidences by mastery tier: `0.70` (`PRACTICE`, `0.40–0.80`), `0.80` (`LEARN`, `< 0.40`), and `0.90` (`CHALLENGE`, `>= 0.80`).
-- Consequently, any `confidence_threshold > 0.70` filters out `knowledge_agent` for mid-mastery learners, and `> 0.90` filters it out for all learners—important context when running threshold ablation studies in [evaluation.md](evaluation.md).
+- `knowledge_agent` outputs fixed confidences by mastery tier: `0.70` (`PRACTICE`, `0.40-0.80`), `0.80` (`LEARN`, `< 0.40`), and `0.90` (`CHALLENGE`, `>= 0.80`).
+- Consequently, any `confidence_threshold > 0.70` filters out `knowledge_agent` for mid-mastery learners, and `> 0.90` filters it out for all learners - important context when running threshold ablation studies in [evaluation.md](evaluation.md).
 
 ### UI Craft & Consistency Notes
 - Refined light mode (default, warm cream paper + coffee brown core) and dark mode (neutral grey-black surfaces `#0A0A0B` / `#0F0F11` / `#161618` with warm cream contrasts `#EADEC8` / `#F0EADE` / `#E0D6C4` matched to `logo.svg`), syntax-highlighted JSON rendering, consistent model trait tags (`Default`, `Capable`, `Fast`) in `ModelSelect`, labeled `Randomize` button, a responsive 4-tile **Execution Details** grid, theme-aware sidebar SVG logos (`logo-light.svg` in light mode, `logo.svg` in dark mode) with `favicon.svg` strictly reserved for the browser favicon, and a conditional backend API key warning in Settings that only appears (with exact missing env var name) when `MISTRAL_API_KEY` or `GROQ_API_KEY` is unconfigured in `/api/v1/health`.

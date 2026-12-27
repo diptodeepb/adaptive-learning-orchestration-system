@@ -1,6 +1,6 @@
 # ALOS Research Documentation
 
-Working technical and research notes for the **Adaptive Learning Orchestration System (ALOS)** (B.Tech CSE — IoT, Cyber Security & Blockchain Technology, UEM Kolkata, Academic Session `2026-2027`).
+Working technical and research notes for the **Adaptive Learning Orchestration System (ALOS)** (B.Tech CSE - IoT, Cyber Security & Blockchain Technology, UEM Kolkata, Academic Session `2026-2027`).
 
 > **Integrity note:** Everything in this directory distinguishes strictly between **implemented behavior** (verified in code), **observed behavior** (directly witnessed during runs), and **planned / unmeasured work**. No synthetic benchmark results are included.
 
