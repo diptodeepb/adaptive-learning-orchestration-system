@@ -102,7 +102,10 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
    SUPABASE_URL=https://<your-project-ref>.supabase.co
    SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 
-   # Optional: silences LiteLLM's startup GitHub pricing-map fetch
+   # Same-origin works automatically; set explicit origin(s) for CORS (no /api or trailing slash)
+   ALLOWED_ORIGINS="http://localhost:5173"
+
+   # Use LiteLLM's bundled pricing map to avoid remote GitHub fetches & warnings on cold start
    LITELLM_LOCAL_MODEL_COST_MAP=True
 
    # Ingestion script ONLY (not required in Vercel)
@@ -155,17 +158,15 @@ The repository is configured via `vercel.json` and `api/index.py` to deploy both
 2. In [vercel.com/new](https://vercel.com/new), import the repository.
 3. Leave **Root Directory** blank (`.`).
 4. Add **Environment Variables** (Production & Preview):
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `MISTRAL_API_KEY`
-   - `GROQ_API_KEY`
-   - `OPENROUTER_API_KEY` *(optional)*
-   - `LITELLM_LOCAL_MODEL_COST_MAP=True` *(optional, avoids remote fetch timeout warnings & speeds up cold starts)*
+   - **Secrets:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` *(optional)*
+   - **Config:**
+     - `ALLOWED_ORIGINS=https://<your-app>.vercel.app` *(origin only — no `/api` or trailing slash)*
+     - `LITELLM_LOCAL_MODEL_COST_MAP=True` *(skips remote GitHub cost-map fetch on cold starts)*
    - *(`HF_TOKEN`, `HF_TARGET_REPO`, and `VITE_API_URL` are not needed in Vercel.)*
-5. Click **Deploy**.
+5. Click **Deploy** (redeploy after any env var change so it takes effect).
 6. Verify `https://<your-app>.vercel.app/api/v1/health`:
-   - Confirm `"ai_providers_connected": "2/2"` and `"supabase_configured": true`.
-   - Check the `x-vercel-id` response header starts with `bom1::`.
+   - Confirm minimal JSON (`"status": "ok"`, `"ai_providers_connected": "2/2"`, `"ai_providers": {"groq": true, "mistral": true}`, `"supabase_configured": true`) and `x-vercel-id` starting with `bom1::`.
+   - Confirm CORS allows your domain (`curl -i -H "Origin: https://<your-app>.vercel.app" https://<your-app>.vercel.app/api/v1/health` shows `access-control-allow-origin`) and omits that header for unrelated origins (e.g., `https://evil.example.com`).
 
 <a id="key-features"></a>
 ## 🧩 Key Features
@@ -173,7 +174,7 @@ The repository is configured via `vercel.json` and `api/index.py` to deploy both
 - **Real-Time Orchestration & Telemetry**: Watch agents propose and negotiate interventions live on the Diagnostics Dashboard with syntax-highlighted JSON state, a labeled `Randomize` button (`get_random_learner_id()`), agent proposal threshold filtering badges, and a responsive **Execution Details** grid displaying the actual model(s) used per step, full fallback chain when failover occurs, active confidence threshold, verbose logging state, log cap, and filtered agents.
 - **Strict Input Validation & Hardened API**: Student IDs are restricted to lowercase alphanumeric characters bounded dynamically by `get_subject_id_max_length()` (fallback `2-12`). Unknown IDs return explicit `404` errors with **zero** fabricated records or false session logs. `POST /api/v1/decisions` re-verifies `X-Subject-Id` against Supabase, allowlists models, validates all settings headers, separates LLM system instructions from delimited data payloads, and sets standard security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`).
 - **Split Analytics & Historical Model Accuracy**:
-  - **Analytics → Models** (`/analytics/models`, `GET /api/v1/analytics/models?source=all|live|benchmark`): historical cross-session model accuracy, primary success, validation pass, average confidence, semantic agreement, fallback rate, and latency across `public.model_evaluations` (with `All / Live / Benchmark` filtering and automatic horizontal grouped bar layout on mobile viewports).
+  - **Analytics → Models** (`/analytics/models`, `GET /api/v1/analytics/models?source=all|live|benchmark`): historical cross-session model accuracy, primary success, validation pass, average confidence, semantic agreement, fallback rate, and latency across `public.model_evaluations` (with `All / Live / Benchmark` filtering, horizontal grouped bars on mobile, explicit dark-mode tooltip/legend contrast, and suppressed SVG tap/focus outlines).
   - **Analytics → Dataset** (`/analytics/dataset`, `GET /api/v1/analytics/dataset`): global EDNet student accuracy, learner tier breakdown (2×2 grid on mobile, 4-column on desktop), and a theme-aware, mobile-responsive radar chart aggregated directly in Postgres via SQL RPC.
   - All backend ratios stay in `[0.0, 1.0]` decimal form while the frontend uniformly formats mastery, uncertainty, confidence, threshold, and accuracy values as percentages.
 - **Sample-Size-Aware Uncertainty**: Computes learner uncertainty using normalized **Beta(1, 1) posterior standard deviation** over `(correct_answers, total_questions)` (`n=0 → 100%`, `1/1 → 82%`, `8/10 → 42%`, `80/100 → 14%`), avoiding false certainty on sparse interaction histories.

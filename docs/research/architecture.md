@@ -79,7 +79,8 @@ Applies `confidence_threshold` (default `0.70`, range `[0.00, 1.00]`) and **cano
 ## 5. Frontend Structure (`apps/web`)
 
 - **Percentage presentation:** All confidence, mastery, uncertainty, threshold, and model-accuracy decimals are formatted as percentages exclusively on the frontend (`apps/web/src/lib/format.ts`), while backend APIs and storage remain decimal `[0.0, 1.0]`.
-- **Split Analytics routes:** `/analytics/models` (historical KPIs, responsive horizontal-mobile / vertical-desktop grouped bar chart, per-model breakdown table, `All / Live / Benchmark` filter) and `/analytics/dataset` (EDNet cohort cards and radar chart), with `/analytics` redirecting to `/analytics/models`.
+- **Split Analytics routes:** `/analytics/models` (**Model Accuracy** — historical KPIs, responsive horizontal-mobile / vertical-desktop grouped bar chart, per-model breakdown table, `All / Live / Benchmark` filter) and `/analytics/dataset` (**Dataset Overview** — EDNet cohort cards and radar chart), with `/analytics` redirecting to `/analytics/models`.
+- **Chart accessibility & theming:** Explicit dark-mode tooltip (`labelStyle`, `itemStyle`) and legend contrast, clean neutral UI labels, and suppressed mobile tap-highlight / SVG focus outlines on Recharts containers (`apps/web/src/index.css`) while preserving keyboard focus rings on form controls.
 
 ## 6. Security & Data Isolation
 
@@ -88,6 +89,8 @@ Applies `confidence_threshold` (default `0.70`, range `[0.00, 1.00]`) and **cano
 - **Authoritative verification:** `POST /api/v1/decisions` requires `X-Subject-Id`, validates format/length (`^[a-z0-9]{2,<db_max>}$`), and re-fetches `LearnerState` from Supabase; client-supplied `mastery`, `uncertainty`, and `concept_id` are ignored.
 - **Session isolation:** Each browser tab generates a 128-bit secret token stored in `sessionStorage`, paired with a display ID (`ALO-SES-XXXXXX`). Postgres stores only its SHA-256 hash (`session_token_hash`), and `GET /api/v1/logs` strictly scopes reads to that hash with `?limit=1..1000` (default `100`).
 - **Header & model allowlisting:** `X-LLM-Model`, `X-Confidence-Threshold`, `X-Verbose-Logging`, and `X-Max-Log-Entries` are strictly parsed and bounded server-side.
+- **CORS hardening:** `ALLOWED_ORIGINS` defaults to empty (same-origin only) instead of `*`; allowed methods are restricted to `GET`, `POST`, and `OPTIONS`. Set explicit origin(s) (`scheme + host`, no path/trailing slash) in `apps/api/.env` and Vercel Config.
+- **Minimal health endpoint:** `GET /api/v1/health` returns only liveness and required dependency flags (`status`, `ai_providers_connected`, `ai_providers: {groq, mistral}`, `supabase_configured`) without exposing internal model lists, route maps, or algorithm names.
 - **HTTP headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
 - **Locked fallback ID:** `defaultStudentId` (`u63386`) is read-only in Settings and forced to the constant in `apps/web/src/lib/settings.ts` regardless of `localStorage` contents.
 

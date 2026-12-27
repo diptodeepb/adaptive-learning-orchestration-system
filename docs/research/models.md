@@ -4,12 +4,12 @@
 
 | UI Label | Tag | LiteLLM Model ID | Underlying Provider ID | Notes |
 | --- | --- | --- | --- | --- |
-| `Groq · Qwen 3.8 27B` | `Default` | `groq/qwen/qwen3.8-27b` | `qwen/qwen3.8-27b` | Alibaba Qwen 27B on Groq LPU (`100.0%` rule acc, `712.0 ms` p50 on `n=12`) |
-| `Groq · GPT-OSS 20B` | `Fast` | `groq/openai/gpt-oss-20b` | `openai/gpt-oss-20b` | OpenAI 20B open-weight on Groq LPU (`100.0%` rule acc, `878.5 ms` p50 on `n=12`) |
-| `Groq · GPT-OSS 120B` | `Capable` | `groq/openai/gpt-oss-120b` | `openai/gpt-oss-120b` | OpenAI 120B open-weight on Groq LPU (`100.0%` rule acc, `838.2 ms` p50 on `n=12`) |
-| `Mistral · Ministral 14B` | `Balanced` | `mistral/ministral-14b-latest` | `ministral-14b-latest` | Active Mistral 14B (`91.7%` rule acc, `1429.1 ms` p50 on `n=12`, `2 RPM` free limit) |
+| `Qwen 3.8 27B (Groq)` | `Default` | `groq/qwen/qwen3.8-27b` | `qwen/qwen3.8-27b` | Alibaba Qwen 27B on Groq LPU (`100.0%` rule acc, `712.0 ms` p50 on `n=12`) |
+| `GPT-OSS 20B (Groq)` | `Fast` | `groq/openai/gpt-oss-20b` | `openai/gpt-oss-20b` | OpenAI 20B open-weight on Groq LPU (`100.0%` rule acc, `878.5 ms` p50 on `n=12`) |
+| `GPT-OSS 120B (Groq)` | `Capable` | `groq/openai/gpt-oss-120b` | `openai/gpt-oss-120b` | OpenAI 120B open-weight on Groq LPU (`100.0%` rule acc, `838.2 ms` p50 on `n=12`) |
+| `Ministral 14B (Mistral)` | `Balanced` | `mistral/ministral-14b-latest` | `ministral-14b-latest` | Active Mistral 14B (`91.7%` rule acc, `1429.1 ms` p50 on `n=12`, `2 RPM` free limit) |
 
-> **Routing prefix note:** The leading `groq/` prefix is required by LiteLLM so `openai/gpt-oss-*` and `qwen/*` route to Groq's endpoint. Environment variables (`GROQ_API_KEY`, `MISTRAL_API_KEY`) do not hardcode model IDs. While `openrouter/` remains mapped in `PROVIDER_KEY_ENV`, `/api/v1/health` reports only the two active required providers (`groq`, `mistral`).
+> **Routing & runtime note:** The leading `groq/` prefix is required by LiteLLM so `openai/gpt-oss-*` and `qwen/*` route to Groq's endpoint. Environment variables (`GROQ_API_KEY`, `MISTRAL_API_KEY`) do not hardcode model IDs. Set `LITELLM_LOCAL_MODEL_COST_MAP=True` (Config) to use LiteLLM's bundled pricing map and avoid remote GitHub fetch warnings on cold start. While `openrouter/` remains mapped in `PROVIDER_KEY_ENV`, `/api/v1/health` reports only the two active required providers (`groq`, `mistral`).
 
 ## 2. Deprecated / Retired Models (Replaced)
 
