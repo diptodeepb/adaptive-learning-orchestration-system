@@ -74,7 +74,7 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-2.5 left-2.5 z-50 w-[min(17.5rem,calc(100vw-2.5rem))] rounded-2xl border border-[var(--edge-card)] shadow-[4px_4px_0_0_var(--shadow-card)] dark:shadow-[4px_4px_0_0_rgb(var(--bg-sidebar)),5px_5px_0_0_var(--shadow-card)] overflow-hidden md:inset-auto md:relative md:w-60 lg:w-64 md:m-3.5 md:mr-0 md:h-[calc(100dvh-1.75rem)] flex flex-col bg-sidebar text-ink transition-transform duration-200 ease-out transform md:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-2.5 left-2.5 z-50 w-[min(17.5rem,calc(100vw-2.5rem))] rounded-2xl border border-[var(--edge-card)] shadow-[4px_4px_0_0_var(--shadow-card)] dark:shadow-[4px_4px_0_0_rgb(var(--bg-canvas)),5px_5px_0_0_var(--shadow-card)] overflow-hidden md:inset-auto md:relative md:w-60 lg:w-64 md:m-3.5 md:mr-0 md:h-[calc(100dvh-1.75rem)] flex flex-col bg-sidebar text-ink transition-transform duration-200 ease-out transform md:translate-x-0 shrink-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-[calc(100%+1.5rem)]'
         }`}
       >
@@ -84,9 +84,16 @@ export default function Layout() {
             onClick={() => setMobileMenuOpen(false)}
             className="flex items-center gap-3 min-w-0 group"
           >
-            <div className="w-9 h-9 md:w-10 md:h-10 bg-accent text-accent-fg rounded-xl flex items-center justify-center flex-shrink-0 card-3d-sm transition-transform duration-150 group-hover:-translate-y-0.5">
-              <Brain size={20} className="md:w-[22px] md:h-[22px]" />
-            </div>
+            <img
+              src="/logo-light.svg"
+              alt="ALOS logo"
+              className="w-10 h-10 md:w-11 md:h-11 flex-shrink-0 dark:hidden transition-transform duration-150 group-hover:-translate-y-0.5"
+            />
+            <img
+              src="/logo.svg"
+              alt="ALOS logo"
+              className="hidden w-10 h-10 md:w-11 md:h-11 flex-shrink-0 dark:block transition-transform duration-150 group-hover:-translate-y-0.5"
+            />
             <span className="font-semibold text-lg leading-tight tracking-[0.12em] font-mono text-ink">
               ALOS
             </span>
@@ -158,7 +165,7 @@ export default function Layout() {
       <main className="flex-1 relative overflow-y-auto overflow-x-hidden bg-transparent transition-colors flex flex-col min-w-0">
         {/* Mobile Header */}
         <div className="md:hidden sticky top-0 z-30 px-3 pt-2.5 pb-1.5 bg-gradient-to-b from-canvas via-canvas/85 to-transparent shrink-0 pointer-events-none">
-          <header className="pointer-events-auto grid grid-cols-[1fr_auto_1fr] items-center px-2.5 py-2 rounded-2xl bg-accent backdrop-blur-sm border border-accent-border shadow-[0_3px_0_0_#3e271b] dark:shadow-[0_3px_0_0_#141312,0_4px_0_0_#6c5f4c]">
+          <header className="pointer-events-auto grid grid-cols-[1fr_auto_1fr] items-center px-2.5 py-2 rounded-2xl bg-accent backdrop-blur-sm border border-accent-border shadow-[0_3px_0_0_#3e271b] dark:shadow-[0_3px_0_0_#0a0a0b,0_4px_0_0_#52525b]">
             <button
               className="justify-self-start inline-flex items-center justify-center w-9 h-9 text-accent-fg/95 hover:text-accent-fg hover:bg-accent-hover dark:hover:bg-black/10 rounded-xl transition-colors"
               onClick={() => setMobileMenuOpen(true)}

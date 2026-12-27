@@ -5,17 +5,17 @@
 - **Dataset:** EDNet (`mgor/EDNet`, `kt1` configuration) via Hugging Face `datasets`.
 - **Ingestion script:** `scripts/dataset/ingest_to_supabase.py` (pure Python streaming + idempotent batched `upsert` on `subject_id`, zero DuckDB/Pandas dependency at runtime).
 - **Two supported sources:**
-  1. `hf_repo` — loads pre-aggregated rows from `HF_TARGET_REPO` (requires `HF_TOKEN`).
-  2. `ednet` — streams `mgor/EDNet` (`kt1`) directly (`--limit 50000` default, `--limit 0` for full stream).
+  1. `hf_repo` - loads pre-aggregated rows from `HF_TARGET_REPO` (requires `HF_TOKEN`).
+  2. `ednet` - streams `mgor/EDNet` (`kt1`) directly (`--limit 50000` default, `--limit 0` for full stream).
 
 ## 2. Aggregation Logic
 
 For each student (`subject_id`) in streaming mode:
 
-- `total_questions` — count of interactions observed.
-- `correct_answers` — count of interactions where `is_correct` is truthy (`1`, `true`, `yes`, `t`, or boolean `True`).
-- `mastery_score` — `round(correct_answers / total_questions, 4)` clamped to `[0.0, 1.0]`.
-- `last_question_id` — lexicographically maximum `question_id` seen (note limitation below).
+- `total_questions` - count of interactions observed.
+- `correct_answers` - count of interactions where `is_correct` is truthy (`1`, `true`, `yes`, `t`, or boolean `True`).
+- `mastery_score` - `round(correct_answers / total_questions, 4)` clamped to `[0.0, 1.0]`.
+- `last_question_id` - lexicographically maximum `question_id` seen (note limitation below).
 
 At query time (`apps/api/data_service.py`):
 - `uncertainty` is derived as `round(1.0 - mastery_score, 2)`.
@@ -43,7 +43,7 @@ At query time (`apps/api/data_service.py`):
 | Migration | Function | Purpose |
 | --- | --- | --- |
 | `20261225000000_init_alos.sql` | `get_random_learner_id()` | Uniform random `subject_id` without hitting the 1,000-row Data API cap |
-| `20261225000000_init_alos.sql` | `get_analytics_summary()` | Server-side totals, averages, and cohort counts (`>= 0.8`, `0.5–0.8`, `< 0.5`) |
+| `20261225000000_init_alos.sql` | `get_analytics_summary()` | Server-side totals, averages, and cohort counts (`>= 0.8`, `0.5-0.8`, `< 0.5`) |
 | `20261226000000_subject_id_constraints.sql` | `get_subject_id_max_length()` | Returns `coalesce(max(char_length(subject_id)), 12)::integer` for live Student ID validation |
 
 ## 4. Known Data & Modeling Limitations

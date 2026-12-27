@@ -84,74 +84,74 @@
 .dark {
   color-scheme: dark;
 
-  /* Dark Mode — Warm Charcoal-Graphite with Cream Edges & Muted Editorial Accents */
-  --bg-canvas: 26 25 23;         /* #1A1917 */
-  --bg-sidebar: 20 19 18;        /* #141312 */
-  --bg-surface: 36 34 31;        /* #24221F */
-  --bg-subtle: 46 43 39;         /* #2E2B27 */
-  --bg-hover: 58 54 49;          /* #3A3631 */
+  /* Dark Mode — Neutral Grey-Black Surfaces with Warm Cream Contrasts (per logo.svg) */
+  --bg-canvas: 10 10 11;         /* #0A0A0B */
+  --bg-sidebar: 15 15 17;        /* #0F0F11 */
+  --bg-surface: 22 22 24;        /* #161618 */
+  --bg-subtle: 30 30 33;         /* #1E1E21 */
+  --bg-hover: 39 39 43;          /* #27272B */
 
-  /* Warm recessed charcoal code well (no pitch black) */
-  --bg-code: 30 29 27;           /* #1E1D1B */
-  --text-code: 234 226 211;      /* #EAE2D3 */
+  /* Recessed obsidian code well */
+  --bg-code: 14 14 16;           /* #0E0E10 */
+  --text-code: 234 222 200;      /* #EADEC8 — cream */
 
-  --border-subtle: 82 77 69;     /* #524D45 — inner dividers */
-  --border-strong: 224 214 196;  /* #E0D6C4 — crisp warm cream outlines */
+  --border-subtle: 58 58 64;     /* #3A3A40 — neutral inner dividers */
+  --border-strong: 224 214 196;  /* #E0D6C4 — crisp cream outlines (logo.svg) */
 
-  --text-primary: 240 234 222;   /* #F0EADE */
-  --text-secondary: 199 190 176; /* #C7BEB0 */
-  --text-muted: 158 150 137;     /* #9E9689 */
+  --text-primary: 240 234 222;   /* #F0EADE — warm cream text */
+  --text-secondary: 184 176 164; /* #B8B0A4 — muted warm grey */
+  --text-muted: 136 131 123;     /* #88837B — subtle grey */
 
-  /* Warm creamy primary accent (buttons, active nav, key pills) */
+  /* Warm cream primary accent (matches logo.svg container & charcoal ink) */
   --accent: 234 222 200;         /* #EADEC8 */
   --accent-hover: 244 235 218;   /* #F4EBDA */
   --accent-fg: 24 22 20;         /* #181614 */
-  --accent-soft: 234 222 200;    /* #EADEC8 — creamy highlight callout */
+  --accent-soft: 234 222 200;    /* #EADEC8 — cream highlight callout */
   --accent-border: 24 22 20;     /* #181614 */
 
-  /* Muted editorial research accents (subtle warmth & visual hierarchy) */
-  --tone-sage: 168 198 164;      /* #A8C6A4 — muted sage */
-  --tone-sage-soft: 42 50 41;    /* #2A3229 */
-  --tone-slate: 162 190 212;     /* #A2BED4 — muted slate blue */
-  --tone-slate-soft: 39 47 54;   /* #272F36 */
+  /* Restrained editorial accents tuned for neutral dark grey */
+  --tone-sage: 156 186 158;      /* #9CBA9E — muted sage */
+  --tone-sage-soft: 28 36 30;    /* #1C241E */
+  --tone-slate: 152 176 198;     /* #98B0C6 — muted slate blue */
+  --tone-slate-soft: 26 32 38;   /* #1A2026 */
   --tone-brass: 222 188 128;     /* #DEBC80 — warm amber-brass */
-  --tone-brass-soft: 54 45 31;   /* #362D1F */
-  --tone-mauve: 194 172 206;     /* #C2ACCE — dusty mauve */
-  --tone-mauve-soft: 48 42 52;   /* #302A34 */
-  --tone-oxide: 230 144 134;     /* #E69086 — muted oxide/terracotta */
-  --tone-oxide-soft: 56 33 30;   /* #38211E */
-  --tone-teal: 146 192 186;      /* #92C0BA — muted sea-teal */
-  --tone-teal-soft: 36 48 47;    /* #24302F */
+  --tone-brass-soft: 38 33 26;   /* #26211A */
+  --tone-mauve: 178 164 192;     /* #B2A4C0 — dusty mauve */
+  --tone-mauve-soft: 34 30 38;   /* #221E26 */
+  --tone-oxide: 214 138 134;     /* #D68A86 — muted oxide */
+  --tone-oxide-soft: 40 26 26;   /* #281A1A */
+  --tone-teal: 136 178 176;      /* #88B2B0 — muted sea-teal */
+  --tone-teal-soft: 24 34 34;    /* #182222 */
 
-  /* Tactile 3D depth tokens (grounded dark drop + crisp cream edge) */
+  /* Tactile 3D depth tokens (neutral graphite drop + crisp cream edge) */
   --edge-card: #c9beaa;
   --edge-card-strong: #eae0ce;
-  --shadow-card: #4a453d;
-  --shadow-card-hover: #7d7362;
+  --shadow-card: #34343a;
+  --shadow-card-hover: #5a5a63;
   --edge-btn: #c9beaa;
-  --shadow-btn: #4a453d;
-  --shadow-btn-hover: #7d7362;
-  --shadow-btn-primary: #6c5f4c;
-  --shadow-well: #3f3b34;
+  --shadow-btn: #34343a;
+  --shadow-btn-hover: #5a5a63;
+  --shadow-btn-primary: #52525b;
+  --shadow-well: #2c2c32;
 
   --bg-gradient:
     radial-gradient(
       90% 45% at 50% 0%,
-      rgba(232, 214, 180, 0.06) 0%,
-      rgba(26, 25, 23, 0) 70%
+      rgba(220, 220, 230, 0.035) 0%,
+      rgba(10, 10, 11, 0) 70%
     ),
     radial-gradient(
       70% 50% at 100% 100%,
-      rgba(158, 178, 160, 0.045) 0%,
-      rgba(26, 25, 23, 0) 70%
+      rgba(160, 160, 175, 0.025) 0%,
+      rgba(10, 10, 11, 0) 70%
     ),
-    linear-gradient(180deg, #1d1c1a 0%, #1a1917 55%, #161514 100%);
+    linear-gradient(180deg, #0e0e10 0%, #0a0a0b 55%, #070708 100%);
 
-  --shadow-panel: 4px 4px 0 0 #141312, 5px 5px 0 0 #4a453d;
-  --shadow-control: 2.5px 2.5px 0 0 #3f3b34;
-  --shadow-rail: 3px 0 0 0 #0e0d0c;
+  --shadow-panel: 4px 4px 0 0 #0a0a0b, 5px 5px 0 0 #34343a;
+  --shadow-control: 2.5px 2.5px 0 0 #2c2c32;
+  --shadow-rail: 3px 0 0 0 #060607;
 
-  --slider-track: #413d37;
+  --slider-track: #2e2e33;
   --slider-thumb: #eadec8;
 }
 
@@ -231,7 +231,7 @@
   }
 
   .dark .card-3d {
-    box-shadow: 4px 4px 0 0 rgb(var(--bg-sidebar)), 5px 5px 0 0 var(--shadow-card);
+    box-shadow: 4px 4px 0 0 rgb(var(--bg-canvas)), 5px 5px 0 0 var(--shadow-card);
   }
 
   .card-3d-sm {
@@ -240,7 +240,7 @@
   }
 
   .dark .card-3d-sm {
-    box-shadow: 2.5px 2.5px 0 0 rgb(var(--bg-sidebar)), 3.5px 3.5px 0 0 var(--shadow-well);
+    box-shadow: 2.5px 2.5px 0 0 rgb(var(--bg-canvas)), 3.5px 3.5px 0 0 var(--shadow-well);
   }
 
   .card-3d-interactive {
@@ -254,7 +254,7 @@
   }
 
   .dark .card-3d-interactive {
-    box-shadow: 3px 3px 0 0 rgb(var(--bg-sidebar)), 4px 4px 0 0 var(--shadow-card);
+    box-shadow: 3px 3px 0 0 rgb(var(--bg-canvas)), 4px 4px 0 0 var(--shadow-card);
   }
 
   @media (hover: hover) {
@@ -265,7 +265,7 @@
     }
 
     .dark .card-3d-interactive:hover {
-      box-shadow: 4px 4px 0 0 rgb(var(--bg-sidebar)), 5px 5px 0 0 var(--shadow-card-hover);
+      box-shadow: 4px 4px 0 0 rgb(var(--bg-canvas)), 5px 5px 0 0 var(--shadow-card-hover);
     }
   }
 
@@ -275,7 +275,7 @@
   }
 
   .dark .table-3d {
-    box-shadow: 4px 4px 0 0 rgb(var(--bg-sidebar)), 5px 5px 0 0 var(--shadow-card);
+    box-shadow: 4px 4px 0 0 rgb(var(--bg-canvas)), 5px 5px 0 0 var(--shadow-card);
   }
 
   /* Tactile 3D Buttons */

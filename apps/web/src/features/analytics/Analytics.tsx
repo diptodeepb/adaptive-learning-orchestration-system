@@ -77,13 +77,13 @@ export default function Analytics() {
 
   const chartColors = isDark
     ? {
-        grid: '#524D45',
+        grid: '#3A3A40',
         angleTick: '#E0D6C4',
-        radiusTick: '#9E9689',
-        stroke: '#DEBC80',
-        fill: '#DEBC80',
-        fillOpacity: 0.18,
-        tooltipBg: '#24221F',
+        radiusTick: '#88837B',
+        stroke: '#EADEC8',
+        fill: '#EADEC8',
+        fillOpacity: 0.16,
+        tooltipBg: '#161618',
         tooltipBorder: '#C9BEAA',
         tooltipText: '#F0EADE',
       }
@@ -187,7 +187,7 @@ export default function Analytics() {
                       fontFamily: 'IBM Plex Mono, monospace',
                       fontSize: '12px',
                       color: chartColors.tooltipText,
-                      boxShadow: isDark ? '3px 3px 0 0 #4A453D' : '3px 3px 0 0 #5C3A26',
+                      boxShadow: isDark ? '3px 3px 0 0 #34343A' : '3px 3px 0 0 #5C3A26',
                     }}
                   />
                   <Radar

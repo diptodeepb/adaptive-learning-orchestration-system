@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Settings as SettingsIcon,
   Save,
@@ -12,15 +12,27 @@ import {
 } from 'lucide-react';
 import ModelSelect from '../../components/ModelSelect';
 
+import { apiUrl } from '../../lib/api';
 import {
   DEFAULT_STUDENT_ID,
   MAX_LOG_ENTRIES,
   MIN_LOG_ENTRIES,
+  MODEL_OPTIONS,
   VALID_MODELS,
   loadSettings,
   saveSettings,
   type AlosSettings,
 } from '../../lib/settings';
+
+const REQUIRED_PROVIDERS = Array.from(
+  new Set(MODEL_OPTIONS.map((option) => option.provider.toLowerCase()))
+);
+
+const PROVIDER_KEY_LABELS: Record<string, string> = {
+  mistral: 'MISTRAL_API_KEY',
+  groq: 'GROQ_API_KEY',
+  openrouter: 'OPENROUTER_API_KEY',
+};
 
 export default function Settings() {
   const [isSaved, setIsSaved] = useState(false);
@@ -28,6 +40,26 @@ export default function Settings() {
   const [maxLogsInput, setMaxLogsInput] = useState<string>(() =>
     String(loadSettings().maxContextLogs)
   );
+  const [providerStatus, setProviderStatus] = useState<Record<string, boolean> | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(apiUrl('/api/v1/health'), { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.ai_providers && typeof data.ai_providers === 'object') {
+          setProviderStatus(data.ai_providers as Record<string, boolean>);
+        }
+      })
+      .catch(() => {
+        // Leave warning hidden when backend status cannot be fetched
+      });
+    return () => controller.abort();
+  }, []);
+
+  const missingProviders = providerStatus
+    ? REQUIRED_PROVIDERS.filter((provider) => providerStatus[provider] === false)
+    : [];
 
   const commitMaxLogs = (raw: string): number => {
     const parsed = parseInt(raw, 10);
@@ -192,10 +224,16 @@ export default function Settings() {
             </div>
           </div>
 
-          <div className="bg-brass-soft text-brass p-3.5 rounded-lg card-3d-sm flex items-start gap-3 text-xs font-mono leading-relaxed">
-            <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span>Requires the matching provider API key in the backend environment.</span>
-          </div>
+          {missingProviders.length > 0 && (
+            <div className="bg-brass-soft text-brass p-3.5 rounded-lg card-3d-sm flex items-start gap-3 text-xs font-mono leading-relaxed">
+              <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>
+                Requires the matching provider API key in the backend environment (missing:{' '}
+                {missingProviders.map((provider) => PROVIDER_KEY_LABELS[provider] ?? provider).join(', ')}
+                ).
+              </span>
+            </div>
+          )}
         </section>
 
         {/* Heuristics */}

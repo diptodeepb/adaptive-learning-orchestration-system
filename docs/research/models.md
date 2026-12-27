@@ -8,7 +8,7 @@
 | `Groq · GPT-OSS 120B` | `Capable` | `groq/openai/gpt-oss-120b` | `openai/gpt-oss-120b` | High-capacity open-weight model via Groq LPU |
 | `Groq · GPT-OSS 20B` | `Fast` | `groq/openai/gpt-oss-20b` | `openai/gpt-oss-20b` | Low-latency open-weight model via Groq LPU |
 
-> **Routing prefix note:** The leading `groq/` prefix is required by LiteLLM so `openai/gpt-oss-*` routes to Groq's endpoint instead of OpenAI's. Environment variables (`GROQ_API_KEY`, `MISTRAL_API_KEY`) do not hardcode model IDs.
+> **Routing prefix note:** The leading `groq/` prefix is required by LiteLLM so `openai/gpt-oss-*` routes to Groq's endpoint instead of OpenAI's. Environment variables (`GROQ_API_KEY`, `MISTRAL_API_KEY`) do not hardcode model IDs. While `openrouter/` remains mapped in `PROVIDER_KEY_ENV` and `/api/v1/health`, no OpenRouter model is currently included in `ALLOWED_LLM_MODELS`, `FALLBACK_MODELS`, or `MODEL_OPTIONS`.
 
 ## 2. Deprecated Models (Replaced)
 
@@ -30,6 +30,7 @@ Any stale deprecated model ID left in a browser's `localStorage` automatically r
   - **Pedagogical step:** `ASSESS` if `uncertainty > 0.7`, else `PRACTICE` (`confidence = 0.50`).
   - **Conflict resolution step:** `ASSESS`.
 - Both `models_used` (winner per step) and `models_attempted` (full ordered chain per step) are returned by `/api/v1/decisions`, logged in `ORCHESTRATOR` events, and displayed in Dashboard **Execution Details**.
+- `GET /api/v1/health` reports per-provider boolean flags (`ai_providers`), allowing `/settings` to show the missing API key warning only when a required selectable provider (`MISTRAL_API_KEY` or `GROQ_API_KEY`) is absent from the backend environment.
 
 ## 4. Prompt Construction & Injection Defense
 
