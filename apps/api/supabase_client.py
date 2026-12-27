@@ -13,7 +13,9 @@ _client_lock = threading.Lock()
 def _get_credentials() -> tuple[str | None, str | None]:
     url = os.getenv("SUPABASE_URL", "").strip()
     key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
-    if not (url.startswith("https://") or url.startswith("http://")):
+    is_https = url.startswith("https://")
+    is_local_http = url.startswith(("http://localhost", "http://127.0.0.1"))
+    if not (is_https or is_local_http):
         return None, None
     if not key or key.startswith("your_"):
         return None, None
