@@ -4,45 +4,67 @@
 
 | UI Label | Tag | LiteLLM Model ID | Underlying Provider ID | Notes |
 | --- | --- | --- | --- | --- |
-| `Mistral · Open-Nemo` | `Default` | `mistral/open-mistral-nemo` | `open-mistral-nemo` | Balanced reasoning & JSON adherence |
-| `Groq · GPT-OSS 120B` | `Capable` | `groq/openai/gpt-oss-120b` | `openai/gpt-oss-120b` | High-capacity open-weight model via Groq LPU |
-| `Groq · GPT-OSS 20B` | `Fast` | `groq/openai/gpt-oss-20b` | `openai/gpt-oss-20b` | Low-latency open-weight model via Groq LPU |
+| `Groq · Qwen 3.8 27B` | `Default` | `groq/qwen/qwen3.8-27b` | `qwen/qwen3.8-27b` | Alibaba Qwen 27B on Groq LPU (`100.0%` rule acc, `712.0 ms` p50 on `n=12`) |
+| `Groq · GPT-OSS 20B` | `Fast` | `groq/openai/gpt-oss-20b` | `openai/gpt-oss-20b` | OpenAI 20B open-weight on Groq LPU (`100.0%` rule acc, `878.5 ms` p50 on `n=12`) |
+| `Groq · GPT-OSS 120B` | `Capable` | `groq/openai/gpt-oss-120b` | `openai/gpt-oss-120b` | OpenAI 120B open-weight on Groq LPU (`100.0%` rule acc, `838.2 ms` p50 on `n=12`) |
+| `Mistral · Ministral 14B` | `Balanced` | `mistral/ministral-14b-latest` | `ministral-14b-latest` | Active Mistral 14B (`91.7%` rule acc, `1429.1 ms` p50 on `n=12`, `2 RPM` free limit) |
 
-> **Routing prefix note:** The leading `groq/` prefix is required by LiteLLM so `openai/gpt-oss-*` routes to Groq's endpoint instead of OpenAI's. Environment variables (`GROQ_API_KEY`, `MISTRAL_API_KEY`) do not hardcode model IDs. While `openrouter/` remains mapped in `PROVIDER_KEY_ENV` and `/api/v1/health`, no OpenRouter model is currently included in `ALLOWED_LLM_MODELS`, `FALLBACK_MODELS`, or `MODEL_OPTIONS`.
+> **Routing prefix note:** The leading `groq/` prefix is required by LiteLLM so `openai/gpt-oss-*` and `qwen/*` route to Groq's endpoint. Environment variables (`GROQ_API_KEY`, `MISTRAL_API_KEY`) do not hardcode model IDs. While `openrouter/` remains mapped in `PROVIDER_KEY_ENV`, `/api/v1/health` reports only the two active required providers (`groq`, `mistral`).
 
-## 2. Deprecated Models (Replaced)
+## 2. Deprecated / Retired Models (Replaced)
 
-Groq announced deprecation of the previously configured Llama models on **June 17, 2026** and shut them down for free/developer tiers on **August 16, 2026**:
-
-| Removed Model ID | Replacement | Error Observed |
+| Removed Model ID | Replacement | Reason Observed |
 | --- | --- | --- |
-| `groq/llama-3.3-70b-versatile` | `groq/openai/gpt-oss-120b` | `NotFoundError: GroqException - model does not exist or no access` |
-| `groq/llama-3.1-8b-instant` | `groq/openai/gpt-oss-20b` | `NotFoundError: GroqException - model does not exist or no access` |
+| `groq/llama-3.3-70b-versatile` | `groq/openai/gpt-oss-120b` | Shut down by Groq (`NotFoundError: model does not exist or no access`) |
+| `groq/llama-3.1-8b-instant` | `groq/openai/gpt-oss-20b` | Shut down by Groq (`NotFoundError: model does not exist or no access`) |
+| `mistral/open-mistral-nemo` | `mistral/ministral-14b-latest` | Not listed in workspace `/v1/models`; `75.0%` pilot rule acc at `2 RPM` (see [evaluation.md](evaluation.md)) |
 
-Any stale deprecated model ID left in a browser's `localStorage` automatically resets to `mistral/open-mistral-nemo` via `sanitizeSettings()`.
+Any stale model ID left in a browser's `localStorage` automatically resets to `groq/qwen/qwen3.8-27b` via `sanitizeSettings()`.
 
-## 3. Fallback Chain & Transparency
+## 3. Fallback Chain & Benchmark Isolation
 
-`_build_model_chain(primary_model)` always places the user-selected model first, appends the remaining models from `FALLBACK_MODELS`, deduplicates, and filters to providers whose API key env var is configured (non-empty and not a `your_*` placeholder).
+`_build_model_chain(primary_model, disable_fallback=False)` places the user-selected model first, appends the remaining models from `FALLBACK_MODELS`, deduplicates, and filters to providers whose API key env var is configured (non-empty and not a `your_*` placeholder).
 
-- When both `MISTRAL_API_KEY` and `GROQ_API_KEY` are set, **all 3 models** are tried regardless of which one is selected first.
-- If every LLM candidate fails, the gateway returns a deterministic safe fallback (`models_used[step] = "heuristic-fallback"`):
+- **Production web requests:** When both `GROQ_API_KEY` and `MISTRAL_API_KEY` are set, all **4 models** are tried in order if upstream errors occur. If every LLM candidate fails, a deterministic safe fallback returns (`models_used[step] = "heuristic-fallback"`):
   - **Pedagogical step:** `ASSESS` if `uncertainty > 0.7`, else `PRACTICE` (`confidence = 0.50`).
   - **Conflict resolution step:** `ASSESS`.
-- Both `models_used` (winner per step) and `models_attempted` (full ordered chain per step) are returned by `/api/v1/decisions`, logged in `ORCHESTRATOR` events, and displayed in Dashboard **Execution Details**.
-- `GET /api/v1/health` reports per-provider boolean flags (`ai_providers`), allowing `/settings` to show the missing API key warning only when a required selectable provider (`MISTRAL_API_KEY` or `GROQ_API_KEY`) is absent from the backend environment.
+- **Offline benchmark runs (`scripts/eval/benchmark_models.py`):** Run with `disable_fallback=True`, provider-aware call spacing (`min_call_interval_ms`), and HTTP `429` backoff retries so each model is evaluated strictly on its own responses without cross-model fallback spillover.
 
-## 4. Prompt Construction & Injection Defense
+## 4. Prompt Construction & Rubric Alignment
 
 Both gateway calls (`generate_pedagogical_proposal`, `orchestrate_conflict`) use:
 - Low temperature (`0.1`) for reproducible JSON / action selection.
-- Separated `system` instructions and `user` data messages.
-- Explicit XML-style data delimiters (`<learner_state>...</learner_state>` and `<payload>...</payload>`) instructing the model to treat enclosed JSON strictly as passive data.
-- Strict post-hoc validation:
-  - Pedagogical response parsed with `InterventionProposal.model_validate_json(...)` (enforces `Literal` actions, `[0, 1]` confidence bounds, and string lengths).
-  - Conflict resolution output trimmed/uppercased and checked against `VALID_ACTIONS` (defaults to `ASSESS` on invalid output).
+- Separated `system` instructions and `user` data messages with explicit XML-style data delimiters (`<learner_state>...</learner_state>` and `<payload>...</payload>`).
+- Consistent mastery boundary alignment with `ai/agents/knowledge.py` (`mastery >= 0.8` → `ADVANCE` or `CHALLENGE`, `mastery < 0.4` → `LEARN` or `REMEDIATE`, `uncertainty > 0.7` → `ASSESS`, otherwise `PRACTICE` or `REVISE`).
+- Strict post-hoc validation via `InterventionProposal.model_validate_json(...)` and `VALID_ACTIONS`.
 
-## 5. Open Model Questions
+## 5. Observed Free-Tier Provider Limits (Dec 2026)
 
-- Live latency, JSON-validity rate, and action-agreement comparisons between `open-mistral-nemo`, `gpt-oss-120b`, and `gpt-oss-20b` have **not yet been formally benchmarked**.
+Direct HTTP probes against Mistral Studio (`https://api.mistral.ai/v1/chat/completions`) and Groq (`https://api.groq.com/openai/v1/models`) recorded the following availability on the project's free-tier keys:
+
+| Provider / Model ID | HTTP | Server Limit / Status |
+| --- | :---: | --- |
+| `mistral/ministral-14b-latest` | `200` | `2 RPM`, `40,000 TPM` |
+| `mistral/ministral-8b-latest` | `200` | `2 RPM`, `40,000 TPM` |
+| `mistral/ministral-3b-latest` | `200` | `2 RPM`, `40,000 TPM` |
+| `mistral/codestral-latest` | `200` | `2 RPM`, `40,000 TPM` |
+| `mistral/open-mistral-nemo` *(legacy)* | `200` | `2 RPM`, `40,000 TPM` (absent from `/v1/models`) |
+| `mistral/magistral-small-latest` | `429` | `x-ratelimit-limit-req-minute: 0` (`code: 1300`) |
+| `mistral/mistral-small-2603` | `429` | `x-ratelimit-limit-req-minute: 0` (`code: 1300`) |
+| `mistral/mistral-medium-latest` | `429` | `x-ratelimit-limit-req-minute: 0` (`code: 1300`) |
+| `mistral/mistral-5-nano` | `403` | `tier_not_allowed` (`code: 1910`) |
+| `mistral/mistral-5-flash` | `403` | `tier_not_allowed` (`code: 1910`) |
+
+On Groq's free tier, all three active chat models (`qwen/qwen3.8-27b`, `openai/gpt-oss-20b`, `openai/gpt-oss-120b`) are available on the workspace key (organization limits observed/documented at `10 RPM` / `100 RPD` / `8,000 TPM` as of mid-December 2026).
+
+## 6. Cloud Fine-Tuning & Hosting Notes
+
+For future parameter-efficient fine-tuning (LoRA / QLoRA) without local GPU hosting:
+- Training can run on cloud GPUs (for example, Kaggle Notebooks, Google Colab, Lightning AI, or RunPod) using a held-out stratified EDNet split.
+- Serving options that expose an HTTPS endpoint without bundling weights into Vercel include dedicated OpenAI-compatible inference hosts (vLLM / Modal / HF Inference Endpoints), Mistral's fine-tuning API, or Cloudflare Workers AI (`@cf/mistral/mistral-7b-instruct-v0.2-lora`, 10,000 free Neurons/day for custom LoRA adapter serving).
+
+## 7. Open Model Questions
+
+- Expand evaluation beyond `n = 12` per model (for example, `n = 40–60` held-out learners) and run threshold ablations (`EXP-THRESH-90`) while respecting Groq (`10 RPM` / `100 RPD`) and Mistral (`2 RPM`) free-tier quotas.
+- Consider increasing `benchmark_models.py` default pacing for `groq/openai/gpt-oss-20b` from `2500ms` to `6500ms` to avoid the `5` rate-limit retries observed on `EXP-BETA-UNC-01-GROQ`.
 - Evaluate whether Groq's `reasoning_effort` parameter (`low` / `medium` / `high`) affects pedagogical proposal quality or latency on `gpt-oss-*`.

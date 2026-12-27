@@ -3,6 +3,7 @@ import hashlib
 import os
 import re
 import secrets
+import time
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,9 +15,10 @@ SESSION_TOKEN_PATTERN = re.compile(r"^[a-f0-9]{32}$")
 SUBJECT_ID_CHARS_PATTERN = re.compile(r"^[a-z0-9]+$")
 ALLOWED_LLM_MODELS = frozenset(
     {
-        "mistral/open-mistral-nemo",
-        "groq/openai/gpt-oss-120b",
+        "groq/qwen/qwen3.8-27b",
         "groq/openai/gpt-oss-20b",
+        "groq/openai/gpt-oss-120b",
+        "mistral/ministral-14b-latest",
     }
 )
 
@@ -29,6 +31,7 @@ dotenv_path = os.path.join(os.path.dirname(__file__), ".env")
 load_dotenv(dotenv_path)
 
 from packages.schemas.state import LearnerState
+from ai.metrics import build_model_evaluation_row
 from ai.orchestrator import orchestrator_app
 from apps.api.data_service import (
     SUBJECT_ID_HARD_CAP,
@@ -36,22 +39,24 @@ from apps.api.data_service import (
     fetch_learner_state,
     fetch_session_logs,
     get_analytics_summary,
+    get_model_accuracy_summary,
     get_random_subject_id,
     get_subject_id_max_length,
+    insert_model_evaluation,
     insert_session_logs,
 )
 from apps.api.supabase_client import is_supabase_configured
 
 app = FastAPI(title="Adaptive Learning Orchestration API")
 
-allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "*").strip()
+allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
 allowed_origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_credentials="*" not in allowed_origins,
-    allow_methods=["*"],
+    allow_credentials=bool(allowed_origins) and "*" not in allowed_origins,
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -130,9 +135,8 @@ def root():
 
 def _get_configured_ai_providers() -> dict[str, bool]:
     provider_keys = {
-        "mistral": "MISTRAL_API_KEY",
         "groq": "GROQ_API_KEY",
-        "openrouter": "OPENROUTER_API_KEY",
+        "mistral": "MISTRAL_API_KEY",
     }
     return {
         provider: bool((val := os.getenv(env_name, "").strip()) and not val.startswith("your_"))
@@ -148,6 +152,7 @@ def _count_configured_ai_providers(providers: dict[str, bool]) -> str:
 # --- API Endpoints ---
 @app.get("/api/v1/health")
 def health_check():
+    """Minimal liveness & required-dependency status without exposing internal topology or models."""
     providers = _get_configured_ai_providers()
     return {
         "status": "ok",
@@ -243,10 +248,67 @@ def get_learner_state(
     return state.model_dump()
 
 
-@app.get("/api/v1/analytics")
-def get_analytics():
-    summary = get_analytics_summary()
+def _safe_ratio(numerator: int, denominator: int) -> float | None:
+    if denominator <= 0:
+        return None
+    return round(numerator / denominator, 4)
 
+
+def _format_model_accuracy_payload(source: str | None) -> tuple[list[dict], dict]:
+    normalized = source if source in ("benchmark", "live") else "all"
+    rows = get_model_accuracy_summary(None if normalized == "all" else normalized)
+    if not rows:
+        return [], {
+            "source": "none",
+            "requestedSource": normalized,
+            "totalRuns": 0,
+            "heuristicFallbackRuns": 0,
+        }
+
+    formatted: list[dict] = []
+    total_runs = 0
+    total_heuristic = 0
+    for row in rows:
+        runs = int(row.get("total_runs") or 0)
+        rule_checked = int(row.get("rule_checked") or 0)
+        rule_correct = int(row.get("rule_correct") or 0)
+        primary_hits = int(row.get("primary_hits") or 0)
+        validation_passed = int(row.get("validation_passed_count") or 0)
+        agreement_checked = int(row.get("agreement_checked") or 0)
+        agreements = int(row.get("agreements") or 0)
+        fallback_runs = int(row.get("fallback_runs") or 0)
+        heuristic_runs = int(row.get("heuristic_runs") or 0)
+        avg_conf_raw = row.get("avg_confidence")
+        avg_latency_raw = row.get("avg_latency_ms")
+
+        total_runs += runs
+        total_heuristic += heuristic_runs
+
+        formatted.append(
+            {
+                "modelId": str(row.get("requested_model") or "unknown"),
+                "runs": runs,
+                "ruleAccuracy": _safe_ratio(rule_correct, rule_checked),
+                "primarySuccess": _safe_ratio(primary_hits, runs),
+                "validationPass": _safe_ratio(validation_passed, runs),
+                "avgConfidence": round(float(avg_conf_raw), 4) if avg_conf_raw is not None else None,
+                "agreement": _safe_ratio(agreements, agreement_checked),
+                "fallbackRate": _safe_ratio(fallback_runs, runs),
+                "heuristicFallbackRuns": heuristic_runs,
+                "avgLatencyMs": round(float(avg_latency_raw), 1) if avg_latency_raw is not None else None,
+            }
+        )
+
+    return formatted, {
+        "source": normalized,
+        "requestedSource": normalized,
+        "totalRuns": total_runs,
+        "heuristicFallbackRuns": total_heuristic,
+    }
+
+
+def _build_dataset_analytics_payload() -> dict:
+    summary = get_analytics_summary()
     if not summary:
         return {"subjectMastery": [], "radarData": [], "questionProficiency": []}
 
@@ -317,11 +379,40 @@ def get_analytics():
     }
 
 
+@app.get("/api/v1/analytics/models")
+def get_model_analytics(
+    source: str = Query(default="all", pattern="^(all|benchmark|live)$"),
+):
+    model_accuracy, model_meta = _format_model_accuracy_payload(source)
+    return {
+        "modelAccuracy": model_accuracy,
+        "modelAccuracyMeta": model_meta,
+    }
+
+
+@app.get("/api/v1/analytics/dataset")
+def get_dataset_analytics():
+    return _build_dataset_analytics_payload()
+
+
+@app.get("/api/v1/analytics")
+def get_analytics(
+    source: str = Query(default="all", pattern="^(all|benchmark|live)$"),
+):
+    dataset_payload = _build_dataset_analytics_payload()
+    model_accuracy, model_meta = _format_model_accuracy_payload(source)
+    return {
+        **dataset_payload,
+        "modelAccuracy": model_accuracy,
+        "modelAccuracyMeta": model_meta,
+    }
+
+
 @app.post("/api/v1/decisions")
 def orchestrate_decision(
     learner_state: LearnerState | None = None,
     x_subject_id: str | None = Header(default=None),
-    x_llm_model: str = Header(default="mistral/open-mistral-nemo"),
+    x_llm_model: str = Header(default="groq/qwen/qwen3.8-27b"),
     x_confidence_threshold: str | None = Header(default=None),
     x_verbose_logging: str | None = Header(default=None),
     x_max_log_entries: str | None = Header(default=None),
@@ -406,7 +497,8 @@ def orchestrate_decision(
             "info",
             (
                 f"Evaluating verified student {verified_subject_id} "
-                f"(Mastery: {verified_state.mastery:.2f}, Node: {verified_state.concept_id}) | "
+                f"(Mastery: {verified_state.mastery:.2f}, Uncertainty: {verified_state.uncertainty:.2f}, "
+                f"Node: {verified_state.concept_id}) | "
                 f"Config: model={model_name}, threshold={confidence_threshold:.2f}, "
                 f"log_cap={max_context_logs}, {verbose_note}."
             ),
@@ -430,7 +522,9 @@ def orchestrate_decision(
         )
 
     try:
+        started_at = time.perf_counter()
         result = orchestrator_app.invoke(initial_state)
+        latency_ms = (time.perf_counter() - started_at) * 1000.0
         filtered_agents: list[str] = list(result.get("filtered_agents", []))
         models_used: dict[str, str] = dict(result.get("models_used", {}))
         models_attempted: dict[str, list[str]] = {
@@ -504,6 +598,20 @@ def orchestrate_decision(
             )
 
         insert_session_logs(log_batch)
+        insert_model_evaluation(
+            build_model_evaluation_row(
+                source="live",
+                requested_model=model_name,
+                learner_state=verified_state,
+                confidence_threshold=confidence_threshold,
+                proposals=result["proposals"],
+                final_action=result["final_action"],
+                validation_status=result["validation_status"],
+                models_used=models_used,
+                models_attempted=models_attempted,
+                latency_ms=latency_ms,
+            )
+        )
 
         return {
             "subject_id": verified_subject_id,

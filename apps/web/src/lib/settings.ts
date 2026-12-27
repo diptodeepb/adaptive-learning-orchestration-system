@@ -3,32 +3,40 @@ export const MIN_LOG_ENTRIES = 1;
 export const MAX_LOG_ENTRIES = 1000;
 export const MODEL_OPTIONS = [
   {
-    value: 'mistral/open-mistral-nemo',
-    label: 'Mistral · Open-Nemo',
-    provider: 'Mistral',
-    badge: 'Default',
-    description: 'Structured JSON output via Mistral',
-  },
-  {
-    value: 'groq/openai/gpt-oss-120b',
-    label: 'Groq · GPT-OSS 120B',
+    value: 'groq/qwen/qwen3.8-27b',
+    label: 'Qwen 3.8 27B (Groq)',
     provider: 'Groq',
-    badge: 'Capable',
-    description: '120B open-weight model on Groq',
+    badge: 'Default',
+    description: 'Fast 27B open-weight model on Groq',
   },
   {
     value: 'groq/openai/gpt-oss-20b',
-    label: 'Groq · GPT-OSS 20B',
+    label: 'GPT-OSS 20B (Groq)',
     provider: 'Groq',
     badge: 'Fast',
-    description: '20B open-weight model on Groq',
+    description: 'Compact 20B open-weight model on Groq',
+  },
+  {
+    value: 'groq/openai/gpt-oss-120b',
+    label: 'GPT-OSS 120B (Groq)',
+    provider: 'Groq',
+    badge: 'Capable',
+    description: 'Larger 120B open-weight model on Groq',
+  },
+  {
+    value: 'mistral/ministral-14b-latest',
+    label: 'Ministral 14B (Mistral)',
+    provider: 'Mistral',
+    badge: 'Balanced',
+    description: '14B open-weight model via Mistral',
   },
 ] as const;
 
 export const VALID_MODELS = [
-  'mistral/open-mistral-nemo',
-  'groq/openai/gpt-oss-120b',
+  'groq/qwen/qwen3.8-27b',
   'groq/openai/gpt-oss-20b',
+  'groq/openai/gpt-oss-120b',
+  'mistral/ministral-14b-latest',
 ] as const;
 
 export interface AlosSettings {
@@ -41,7 +49,7 @@ export interface AlosSettings {
 
 export const DEFAULT_SETTINGS: AlosSettings = {
   defaultStudentId: DEFAULT_STUDENT_ID,
-  model: 'mistral/open-mistral-nemo',
+  model: 'groq/qwen/qwen3.8-27b',
   tracingEnabled: true,
   confidenceThreshold: 0.7,
   maxContextLogs: 100,

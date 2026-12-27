@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Brain, LayoutDashboard, Settings, Activity, FileCode2, Fingerprint, Menu, X, ChevronRight } from 'lucide-react';
+import { Brain, LayoutDashboard, Settings, Activity, FileCode2, Fingerprint, Menu, X, ChevronRight, BarChart3, Database } from 'lucide-react';
 import { Link, useLocation, Outlet } from 'react-router-dom';
 import ThemeToggle from './ThemeToggle';
 
@@ -55,7 +55,16 @@ export default function Layout() {
 
   const tabs = [
     { id: 'dashboard', path: '/dashboard', icon: <LayoutDashboard size={18} strokeWidth={1.85} />, label: 'Dashboard' },
-    { id: 'analytics', path: '/analytics', icon: <Activity size={18} strokeWidth={1.85} />, label: 'Analytics' },
+    {
+      id: 'analytics',
+      path: '/analytics',
+      icon: <Activity size={18} strokeWidth={1.85} />,
+      label: 'Analytics',
+      children: [
+        { id: 'analytics-models', path: '/analytics/models', icon: <BarChart3 size={15} strokeWidth={1.85} />, label: 'Models' },
+        { id: 'analytics-dataset', path: '/analytics/dataset', icon: <Database size={15} strokeWidth={1.85} />, label: 'Dataset' },
+      ],
+    },
     { id: 'logs', path: '/session-logs', icon: <FileCode2 size={18} strokeWidth={1.85} />, label: 'Session Logs' },
     { id: 'settings', path: '/settings', icon: <Settings size={18} strokeWidth={1.85} />, label: 'Settings' },
   ];
@@ -112,7 +121,67 @@ export default function Layout() {
             Navigation
           </div>
           {tabs.map(tab => {
-            const isActive = location.pathname.includes(tab.path);
+            const hasChildren = Boolean(tab.children && tab.children.length > 0);
+            const isActive = hasChildren
+              ? location.pathname.startsWith(tab.path)
+              : location.pathname.includes(tab.path);
+            if (hasChildren && tab.children) {
+              return (
+                <div key={tab.id} className="space-y-1">
+                  <Link
+                    to={tab.children[0].path}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`group relative w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm transition-colors duration-150 ${
+                      isActive
+                        ? 'text-ink font-semibold'
+                        : 'text-ink-secondary hover:bg-hover/70 hover:text-ink font-medium'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`shrink-0 transition-colors ${
+                          isActive ? 'text-accent' : 'text-ink-muted group-hover:text-ink'
+                        }`}
+                      >
+                        {tab.icon}
+                      </span>
+                      <span className="truncate">{tab.label}</span>
+                    </div>
+                  </Link>
+                  <div className="ml-4 pl-3 border-l border-line-strong/50 space-y-1">
+                    {tab.children.map(child => {
+                      const isChildActive = location.pathname.startsWith(child.path);
+                      return (
+                        <Link
+                          key={child.id}
+                          to={child.path}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`group relative w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] transition-all duration-150 ${
+                            isChildActive
+                              ? 'bg-accent text-accent-fg font-semibold btn-3d-sm'
+                              : 'border border-transparent text-ink-secondary hover:bg-hover/85 hover:text-ink hover:border-line/60 font-medium'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`shrink-0 transition-colors ${
+                                isChildActive ? 'text-accent-fg' : 'text-ink-muted group-hover:text-ink'
+                              }`}
+                            >
+                              {child.icon}
+                            </span>
+                            <span className="truncate">{child.label}</span>
+                          </div>
+                          {isChildActive && (
+                            <ChevronRight size={14} className="text-accent-fg/80 shrink-0" strokeWidth={2.25} />
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            }
             return (
               <Link
                 key={tab.id}

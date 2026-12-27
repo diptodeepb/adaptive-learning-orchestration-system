@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BookOpen, Target, Brain, Loader2, Database, Code, ShieldAlert, Cpu } from 'lucide-react';
 import { apiUrl } from '../../lib/api';
+import { formatPercent } from '../../lib/format';
 import { DEFAULT_STUDENT_ID, loadSettings } from '../../lib/settings';
 
 function renderJsonValue(value: unknown): React.ReactNode {
@@ -451,13 +452,13 @@ export default function Dashboard() {
                 <div className="bg-subtle p-3.5 rounded-lg card-3d-sm">
                   <div className="text-ink-muted text-[11px] uppercase tracking-wider mb-1 font-medium">Mastery Score</div>
                   <div className="text-2xl font-semibold text-slate-ink tabular-nums">
-                    {learnerState.mastery.toFixed(2)}
+                    {formatPercent(learnerState.mastery)}
                   </div>
                 </div>
                 <div className="bg-subtle p-3.5 rounded-lg card-3d-sm">
                   <div className="text-ink-muted text-[11px] uppercase tracking-wider mb-1 font-medium">Uncertainty</div>
                   <div className="text-2xl font-semibold text-brass tabular-nums">
-                    {learnerState.uncertainty.toFixed(2)}
+                    {formatPercent(learnerState.uncertainty)}
                   </div>
                 </div>
               </div>
@@ -469,6 +470,9 @@ export default function Dashboard() {
                 </div>
               </div>
               <div className="flex-1 bg-code rounded-lg p-3.5 sm:p-4 overflow-x-auto card-3d-sm max-w-full">
+                <div className="text-[10px] uppercase tracking-wider text-ink-muted mb-2 font-medium">
+                  Raw API Payload (Backend Decimal Values)
+                </div>
                 <pre className="text-code-ink text-xs leading-relaxed">
                   {renderFormattedJson(learnerState)}
                 </pre>
@@ -520,11 +524,11 @@ export default function Dashboard() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           {isFiltered && (
                             <span className="text-[10px] bg-oxide-soft text-oxide px-2 py-0.5 rounded font-semibold uppercase tracking-wide badge-3d">
-                              Filtered &lt; {activeThreshold.toFixed(2)}
+                              Filtered &lt; {formatPercent(activeThreshold, 0)}
                             </span>
                           )}
                           <span className="text-[11px] bg-surface dark:bg-accent dark:text-accent-fg px-2 py-0.5 rounded text-ink-secondary font-medium tabular-nums badge-3d">
-                            Conf: {p.confidence}
+                            Conf: {formatPercent(p.confidence)}
                           </span>
                         </div>
                       </div>
@@ -611,7 +615,7 @@ export default function Dashboard() {
                 Threshold
               </span>
               <span className="text-xs sm:text-sm font-semibold text-ink tabular-nums">
-                {activeThreshold.toFixed(2)}
+                {formatPercent(activeThreshold, 0)}
               </span>
             </div>
             <div className="bg-subtle px-3.5 py-2.5 rounded-lg card-3d-sm flex items-center justify-between gap-2 min-w-0">

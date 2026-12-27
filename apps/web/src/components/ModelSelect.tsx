@@ -91,9 +91,8 @@ export default function ModelSelect({ id, value, onChange }: ModelSelectProps) {
   };
 
   const getBadgeClasses = (badge: string) => {
-    if (badge === 'Default') return 'bg-sage-soft text-sage';
-    if (badge === 'Capable') return 'bg-slate-soft text-slate-ink';
-    return 'bg-brass-soft text-brass';
+    if (badge === 'Default') return 'bg-surface text-ink';
+    return 'bg-surface/80 text-ink-secondary';
   };
 
   return (

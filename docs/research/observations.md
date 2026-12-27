@@ -75,4 +75,30 @@ Key milestones, architectural trade-offs, and runtime observations drawn directl
 - Consequently, any `confidence_threshold > 0.70` filters out `knowledge_agent` for mid-mastery learners, and `> 0.90` filters it out for all learners - important context when running threshold ablation studies in [evaluation.md](evaluation.md).
 
 ### UI Craft & Consistency Notes
-- Refined light mode (default, warm cream paper + coffee brown core) and dark mode (neutral grey-black surfaces `#0A0A0B` / `#0F0F11` / `#161618` with warm cream contrasts `#EADEC8` / `#F0EADE` / `#E0D6C4` matched to `logo.svg`), syntax-highlighted JSON rendering, consistent model trait tags (`Default`, `Capable`, `Fast`) in `ModelSelect`, labeled `Randomize` button, a responsive 4-tile **Execution Details** grid, theme-aware sidebar SVG logos (`logo-light.svg` in light mode, `logo.svg` in dark mode) with `favicon.svg` strictly reserved for the browser favicon, and a conditional backend API key warning in Settings that only appears (with exact missing env var name) when `MISTRAL_API_KEY` or `GROQ_API_KEY` is unconfigured in `/api/v1/health`.
+- Refined light mode (default, warm cream paper + coffee brown core) and dark mode (neutral grey-black surfaces `#0A0A0B` / `#0F0F11` / `#161618` with warm cream contrasts `#EADEC8` / `#F0EADE` / `#E0D6C4` matched to `logo.svg`), syntax-highlighted JSON rendering, consistent model trait tags (`Default`, `Fast`, `Capable`, `Balanced`) in `ModelSelect`, labeled `Randomize` button, a responsive 4-tile **Execution Details** grid, theme-aware sidebar SVG logos (`logo-light.svg` in light mode, `logo.svg` in dark mode) with `favicon.svg` strictly reserved for the browser favicon, and a conditional backend API key warning in Settings that only appears (with exact missing env var name) when `MISTRAL_API_KEY` or `GROQ_API_KEY` is unconfigured in `/api/v1/health`.
+
+---
+
+## 4. Historical Model Tracking, Roster Update & Uncertainty Refinement
+
+### Historical Evaluation Storage & Split Analytics
+- Added `public.model_evaluations` and `get_model_accuracy_summary(p_source text)` (`supabase/migrations/20261227000000_model_evaluations.sql`) to track privacy-safe, cross-session metrics separated by `source` (`'benchmark'` vs `'live'`).
+- Split analytics into dedicated backend routes (`/api/v1/analytics/models`, `/api/v1/analytics/dataset`, retaining `/api/v1/analytics` for backward compatibility) and frontend routes (`/analytics/models`, `/analytics/dataset`) with subdivided sidebar navigation.
+- Converted all decimal ratios/confidences to percentages on the frontend (`apps/web/src/lib/format.ts`) while keeping backend API payloads and database columns in `[0.0, 1.0]` decimal form.
+- Switched the **Model Accuracy (%)** bar chart to a horizontal layout (`layout="vertical"`) with compact model names on screens `< 640px` to prevent X-axis label overlap on mobile viewports.
+
+### Boundary Alignment, Equivalence Mapping & Roster Refresh
+- Aligned the upper mastery boundary to `mastery >= 0.8` across `ai/agents/knowledge.py`, `ai/llm_gateway.py`, `ai/metrics.py`, and frontend metrics (previously `> 0.8` in the gateway prompt and metrics evaluator).
+- Added canonical action equivalence (`LEARN ≈ REMEDIATE`, `PRACTICE ≈ REVISE`, `CHALLENGE ≈ ADVANCE`) in `deterministic_validator` (`ai/orchestrator.py`) to avoid unnecessary `orchestrate_conflict` LLM calls when both agents agree semantically.
+- Following isolated 4-tier pilot runs archived in [../reports/](../reports/README.md) and live HTTP limit probes, updated the active roster to `groq/qwen/qwen3.8-27b` (`Default`), `groq/openai/gpt-oss-20b` (`Fast`), `groq/openai/gpt-oss-120b` (`Capable`), and `mistral/ministral-14b-latest` (`Balanced`). Updated `/api/v1/health` to report `ai_providers_connected` over the two active required providers (`groq`, `mistral`).
+
+### Sample-Size-Aware Uncertainty
+- Replaced the naive `1 - mastery` uncertainty proxy with normalized **Beta(1, 1) posterior standard deviation** (`compute_sample_aware_uncertainty` in `ai/metrics.py`) computed from existing `correct_answers` and `total_questions` columns in `public.learner_states`, so sparse evidence yields high uncertainty (e.g., `1/1` → `0.82`) while large samples yield low uncertainty (e.g., `80/100` → `0.14`).
+
+### `EXP-BETA-UNC-01` Execution Observations (`n = 12`, 48 Saved Rows)
+- All 4 active models (`qwen3.8-27b`, `gpt-oss-20b`, `gpt-oss-120b`, `ministral-14b-latest`) finished with `100.0%` Primary Success, `100.0%` Validation Pass, `0.0%` Fallback, and `0` Heuristic fallbacks; all rows are persisted in `public.model_evaluations` (`source = 'benchmark'`).
+- Every model correctly prioritized `ASSESS` on all 3 sparse high-uncertainty learners (`mastery = 100% / uncertainty = 82%`, and two `mastery = 50% / uncertainty = 77%` cases).
+- Canonical action equivalence in `deterministic_validator` resolved synonymous pairs (`LEARN` vs `REMEDIATE`) directly as `PASSED` without calling `orchestrate_conflict`.
+- `groq/qwen/qwen3.8-27b` recorded the lowest median and tail latency (`712.0 ms` p50, `1045.1 ms` p95, `0` retries). `groq/openai/gpt-oss-20b` triggered `5` HTTP `429` retries at `2500ms` pacing (all recovered cleanly). `mistral/ministral-14b-latest` recorded `0` retries at `31000ms` spacing (`2 RPM`) and `91.7%` Rule Accuracy (one `PRACTICE` prediction on `mastery = 86% / uncertainty = 46%`).
+- Updated `get_model_accuracy_summary()` (`supabase/migrations/20261227010000_semantic_agreement.sql`) and `ai/metrics.py` to report canonical semantic intent agreement while keeping `knowledge_agent` mastery-only. Removed the 40 pre-Beta `EXP-20261227-*` rows from Supabase (archived on disk in `docs/reports/`) so the live Benchmark view holds strictly the 48 `beta_posterior_std` rows (`12` per active model).
+

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Database, Fingerprint, Terminal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiUrl } from '../../lib/api';
+import { formatLogMessagePercentages } from '../../lib/format';
 import { loadSettings } from '../../lib/settings';
 
 interface LogEntry {
@@ -184,7 +185,7 @@ const SessionLogs: React.FC = () => {
                   </div>
                 </div>
                 <p className="text-xs text-ink leading-relaxed break-words">
-                  {log.text}
+                  {formatLogMessagePercentages(log.text)}
                 </p>
               </div>
             ))
@@ -234,7 +235,7 @@ const SessionLogs: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-ink align-top leading-relaxed">
-                      {log.text}
+                      {formatLogMessagePercentages(log.text)}
                     </td>
                     <td className="px-4 py-3.5 align-top">
                       <span className="text-[11px] text-ink-secondary px-2 py-0.5 rounded bg-subtle whitespace-nowrap tabular-nums badge-3d">
