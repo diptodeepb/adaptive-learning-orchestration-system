@@ -11,14 +11,30 @@
 
 ---
 
+## Table of Contents
+
+- [Technology Stack](#technology-stack)
+- [System Architecture](#system-architecture)
+  - [Repository Layout](#repository-layout)
+- [Prerequisites](#prerequisites)
+- [Local Installation & Setup](#local-installation-setup)
+- [Running Locally](#running-locally)
+- [Deploying to Vercel (Single Monorepo)](#deploying-to-vercel)
+- [Key Features](#key-features)
+- [Academic Provenance, License & Legal Notice](#academic-provenance-license-legal-notice)
+
+---
+
+<a id="technology-stack"></a>
 ## 🚀 Technology Stack
 
 - **Backend**: [FastAPI](https://fastapi.tiangolo.com/) & [LangGraph](https://python.langchain.com/v0.1/docs/langgraph/) (stateful multi-agent workflows), served via Vercel Python Functions in production (`api/index.py`).
 - **Database**: [Supabase](https://supabase.com/) (Postgres) storing pre-aggregated learner states (`learner_states`) and token-scoped orchestration logs (`session_logs`) with Row Level Security locked down to `service_role`.
 - **LLM Gateway**: `litellm` supporting **Mistral (`open-mistral-nemo` — Default)** and **Groq (`openai/gpt-oss-120b` — Capable, `openai/gpt-oss-20b` — Fast)** with automatic full 3-model fallback starting from whichever model is selected, falling back safely to deterministic heuristics only if all providers fail. Every model attempted and used is reported transparently in logs and the UI.
-- **Frontend**: React (SPA), Vite, and [Tailwind CSS v3](https://tailwindcss.com/) with a tactile 3D research UI — **light mode by default** (warm cream paper with coffee brown elements and deep ink-like editorial accents) and a warm charcoal-graphite dark mode with muted editorial accents — persisted via `localStorage` (`alo_theme`). Features `IBM Plex Sans`/`Mono` typography, syntax-highlighted JSON state, a custom accessible React model picker (`ModelSelect`), responsive mobile views, and `/api` proxying for same-origin requests.
+- **Frontend**: React (SPA), Vite, and [Tailwind CSS v3](https://tailwindcss.com/) with a tactile 3D research UI — **light mode by default** (warm cream paper with coffee brown elements and deep ink-like editorial accents) and a **dark neutral grey-black mode** (`#0A0A0B` canvas, `#0F0F11` sidebar, `#161618` cards) with **warm cream contrasts** (`#EADEC8`, `#F0EADE`, `#E0D6C4`) matched to `logo.svg` — persisted via `localStorage` (`alo_theme`). Renders theme-aware sidebar SVG logos (`logo-light.svg` / `logo.svg`) while keeping `favicon.svg` strictly as the favicon. Features `IBM Plex Sans`/`Mono` typography, syntax-highlighted JSON state, a custom accessible React model picker (`ModelSelect`), responsive mobile views, and `/api` proxying for same-origin requests.
 - **Data Pipeline**: Standalone Hugging Face → Supabase ingestion script (`scripts/dataset/ingest_to_supabase.py`) supporting both pre-aggregated repos and direct `mgor/EDNet` streaming.
 
+<a id="system-architecture"></a>
 ## 🧠 System Architecture
 
 The core orchestration loop runs on LangGraph and processes a `LearnerState` through a multi-agent pipeline:
@@ -27,6 +43,7 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
 2. **Pedagogical Agent**: LLM-powered reasoning engine evaluating learner telemetry to output a structured pedagogical JSON proposal.
 3. **Orchestrator Gateway**: State machine node resolving disagreements between agents using LLM mediation and confidence heuristics.
 
+<a id="repository-layout"></a>
 ### Repository Layout
 
 - `api/index.py` - Vercel serverless entrypoint exposing the FastAPI app from the repo root.
@@ -39,13 +56,15 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
 - `docs/research/` - Research & architecture notes ([index](docs/research/README.md): architecture, models, datasets, evaluation protocol, and observations).
 - `vercel.json` - Single-project Vercel monorepo config (frontend build, API rewrites, `excludeFiles`, and `bom1` region).
 
+<a id="prerequisites"></a>
 ## 🛠️ Prerequisites
 
 - **Python 3.10+**
 - **Node.js (v18+) & npm**
 - **Supabase project** (region `ap-south-1` / Mumbai recommended to match Vercel `bom1`)
-- **LLM API key(s)** (Mistral, Groq, and/or OpenRouter)
+- **LLM API key(s)** (`MISTRAL_API_KEY` and/or `GROQ_API_KEY`; `OPENROUTER_API_KEY` is optional and not currently tied to any selectable model)
 
+<a id="local-installation-setup"></a>
 ## 📦 Local Installation & Setup
 
 1. **Clone the repository**:
@@ -109,6 +128,7 @@ The core orchestration loop runs on LangGraph and processes a `LearnerState` thr
    ```
    *(Pass `--limit 0` with `--source ednet` for the full stream. Re-running is idempotent via `upsert` on `subject_id`.)*
 
+<a id="running-locally"></a>
 ## 💻 Running Locally
 
 Start both backend and frontend together using `start.py`:
@@ -119,10 +139,11 @@ python3 start.py
 
 - **ALOS UI Dashboard**: [http://localhost:5173](http://localhost:5173)
 - **Backend API Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Health Check**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) *(returns `"ai_providers_connected": "X/3"` and `"supabase_configured": true`)*
+- **Health Check**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) *(returns `"ai_providers_connected": "X/3"`, per-provider boolean flags in `"ai_providers"`, and `"supabase_configured": true`)*
 
 Press `Ctrl+C` to stop both servers gracefully.
 
+<a id="deploying-to-vercel"></a>
 ## ☁️ Deploying to Vercel (Single Monorepo)
 
 The repository is configured via `vercel.json` and `api/index.py` to deploy both the Vite SPA and FastAPI serverless API from a single Vercel project, pinned to **Mumbai (`bom1`)** to match Supabase (`ap-south-1`).
@@ -143,16 +164,18 @@ The repository is configured via `vercel.json` and `api/index.py` to deploy both
    - Confirm `"ai_providers_connected"` (e.g. `"3/3"`) and `"supabase_configured": true`.
    - Check the `x-vercel-id` response header starts with `bom1::`.
 
+<a id="key-features"></a>
 ## 🧩 Key Features
 
 - **Real-Time Orchestration & Telemetry**: Watch agents propose and negotiate interventions live on the Diagnostics Dashboard with syntax-highlighted JSON state, a labeled `Randomize` button (`get_random_learner_id()`), agent proposal threshold filtering badges, and a responsive **Execution Details** grid displaying the actual model(s) used per step, full fallback chain when failover occurs, active confidence threshold, verbose logging state, log cap, and filtered agents.
 - **Strict Input Validation & Hardened API**: Student IDs are restricted to lowercase alphanumeric characters bounded dynamically by `get_subject_id_max_length()` (fallback `2–12`). Unknown IDs return explicit `404` errors with **zero** fabricated records or false session logs. `POST /api/v1/decisions` re-verifies `X-Subject-Id` against Supabase, allowlists models, validates all settings headers, separates LLM system instructions from delimited data payloads, and sets standard security headers (`nosniff`, `DENY`, `strict-origin-when-cross-origin`).
 - **EDNet Analytics**: Global accuracy, learner level breakdown (2×2 grid on mobile, 4-column on desktop), and a theme-aware, mobile-responsive radar chart aggregated directly in Postgres via SQL RPC.
 - **Per-Tab Isolated Session Logs**: Each browser tab gets a fresh `SYS-IDLE` ready state (`System ready. Waiting for student evaluation.`), then mints a 6-char display ID (`ALO-SES-XXXXXX`) paired with a 128-bit secret token stored in `sessionStorage` with matching sage active indicators in both the sidebar and Session Logs header. Supabase stores only the SHA-256 hash (`session_token_hash`). Queries respect the configured log display cap (`?limit=1..1000`, default `100`), logs render as a data table on desktop and stacked cards on mobile, refreshing keeps the same session, and opening a new tab starts a completely isolated session.
-- **Real Dynamic Configuration**: Every setting is enforced end-to-end and reported in logs and telemetry — custom accessible model selector (`Default`, `Capable`, `Fast`), active `confidenceThreshold` filtering in the LangGraph validator, real `verbose` vs concise logging toggle, editable `maxContextLogs` (`1–1000`, default `100`), and a locked **Default Subject ID** (`u63386`) protected from `localStorage` tampering.
+- **Real Dynamic Configuration**: Every setting is enforced end-to-end and reported in logs and telemetry — custom accessible model selector (`Default`, `Capable`, `Fast`), live backend API key warning in Settings (shown only when `MISTRAL_API_KEY` or `GROQ_API_KEY` is missing from the backend environment, explicitly listing the missing env var(s) via `/api/v1/health`'s `ai_providers` flags), active `confidenceThreshold` filtering in the LangGraph validator, real `verbose` vs concise logging toggle, editable `maxContextLogs` (`1–1000`, default `100`), and a locked **Default Subject ID** (`u63386`) protected from `localStorage` tampering.
 
 ---
 
+<a id="academic-provenance-license-legal-notice"></a>
 ## 📜 Academic Provenance, License & Legal Notice
 
 **Adaptive Learning Orchestration System (ALOS)** is an original, bonafide research project carried out by **Diptodeep Biswas** under faculty supervision at the **University of Engineering & Management (UEM), Kolkata**, as part of the **B.Tech in Computer Science and Engineering (Internet of Things, Cyber Security & Blockchain Technology)** program (Academic Session `2026-2027`). Official certification and institutional identifiers are held separately and available upon legitimate academic or legal request.

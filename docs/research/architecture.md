@@ -66,6 +66,7 @@ Applies the user-configured `confidence_threshold` (default `0.70`, range `[0.00
 - **Header & model allowlisting:** `X-LLM-Model`, `X-Confidence-Threshold`, `X-Verbose-Logging`, and `X-Max-Log-Entries` are strictly parsed and bounded server-side.
 - **HTTP headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
 - **Locked fallback ID:** `defaultStudentId` (`u63386`) is read-only in Settings and forced to the constant in `apps/web/src/lib/settings.ts` regardless of `localStorage` contents.
+- **Provider key status exposure:** `GET /api/v1/health` returns boolean flags in `ai_providers` (`mistral`, `groq`, `openrouter`) indicating non-empty, non-placeholder env vars without exposing secret values, prefixes, or lengths.
 
 ## 5. Runtime Settings Enforcement
 
